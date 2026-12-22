@@ -277,7 +277,7 @@ async function playTurn() {
   // the rules resolve at once; plates follow the events through this shadow copy
   const sh = C.en.map(e => ({ hp: e.hp, g: e.guard, m: e.mor })), hpB = S.hp, ev = R.play(S, C), T = ev[0].G, did = {}; let pg = 0; drawLife(hpB);
   const eb = i => st.en[i].b, ex = i => eb(i).x + eb(i).w / 2, ey = i => eb(i).y + eb(i).h * .5, pow = v => Math.min(1, v / (C.en[0].max * .6));
-  const setBar = (i, o) => { const q = Object.assign(sh[i], o), p = V.plates[i], b = p.querySelectorAll('.bar i'); if (!b.length) return; b[0].style.width = b[1].style.width = q.hp / C.en[i].max * 100 + '%'; p.querySelector('.nm em').textContent = q.hp; p.querySelector('.st').innerHTML = `${q.g ? `<span>${svg('t')}${q.g}</span>` : ''}${q.m ? `<span>${svg('m')}${q.m}</span>` : ''}`; };
+  const setBar = (i, o) => { const q = Object.assign(sh[i], o), p = V.plates[i], b = p.querySelectorAll('.bar i'); if (!b.length) return; b[0].style.width = q.hp / C.en[i].max * 100 + '%'; p.querySelector('.nm em').textContent = q.hp; p.querySelector('.st').innerHTML = `${q.g ? `<span>${svg('t')}${q.g}</span>` : ''}${q.m ? `<span>${svg('m')}${q.m}</span>` : ''}`; };
   const lunge = i => { const v = st.en[i]; tween(260, k => { const s = Math.sin(k * Math.PI); v.k = 1 + s * .12; v.dy = s * 20; }, ease.lin); };
   if (T.pain >= S.max * .2) say('low');
   for (const x of ev) switch (x.e) {
