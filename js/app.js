@@ -12,7 +12,7 @@ import { st, art, tween, wait, ease, shake, flash, burst, slash, COL } from './s
 const ui = document.getElementById('ui'), over = document.getElementById('over'), wipe = document.getElementById('wipe');
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('kosci.' + k)) ?? d; } catch { return d; } }, store = (k, v) => { try { localStorage.setItem('kosci.' + k, JSON.stringify(v)); } catch {} };
 let S = null, C = null, busy = false; const meta = Object.assign({ ends: [], runs: 0, big: false, vib: true }, load('meta', {}));
-const save = () => { if (S) { S.fight = C; store('save', S); } };
+const save = () => { if (S && !S.tut) { S.fight = C; store('save', S); } };
 const vib = p => { if (meta.vib && navigator.vibrate) try { navigator.vibrate(p); } catch {} };
 document.body.classList.toggle('big', meta.big);
 const setMeta = o => { Object.assign(meta, o); store('meta', meta); document.body.classList.toggle('big', meta.big); };
@@ -64,11 +64,12 @@ SCR.title = () => {
   if (ok) q.append(go1(`Graj dalej: ${CHAPTERS[sv.ch].n}`, () => resume(sv), 'red'));
   q.append(ok ? h('button', 'lnk rise', 'Nowa gra', () => ask('Nowa gra?', 'Zapisana kampania zniknie na zawsze.', 'Zacznij od nowa', () => fresh(0))) : go1('Usiądź do stołu', () => fresh(0), 'red'));
   if (meta.ends.some(x => x !== 'pionek')) q.append(h('button', 'lnk rise', 'Druga noc (trudniej)', () => ok ? ask('Druga noc?', 'Zapisana kampania zniknie na zawsze.', 'Zacznij', () => fresh(1)) : fresh(1)));
+  q.append(h('button', 'lnk rise', 'Samouczek', () => startTut({ title: true })));
   q.append(h('button', 'lnk rise', `Zasady${meta.ends.length ? `, zakończenia ${meta.ends.length} z 5` : ''}`, rules)); if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) { const e = h('div', 'off rise', OFF[+offline]); e.id = 'off'; q.append(e); }
 };
 function fresh(hard) { S = R.newGame(undefined, hard); S.q = []; C = null; go('intro', { i: 0 }); }
 function resume(sv) { S = sv; S.q ||= []; C = sv.fight || null; go(S.cur.scr, S.cur.data); }
-SCR.intro = ({ i }) => { const x = INTRO[i]; page({ a: x.a, text: x.t, cls: 'nomenu', foot: go1(i < INTRO.length - 1 ? 'Dalej' : 'Zagrajmy', () => i < INTRO.length - 1 ? go('intro', { i: i + 1 }) : chapter(1), i === INTRO.length - 1 ? 'red' : '') }); };
+SCR.intro = ({ i }) => { const x = INTRO[i]; page({ a: x.a, text: x.t, cls: 'nomenu', foot: go1(i < INTRO.length - 1 ? 'Dalej' : 'Zagrajmy', () => i < INTRO.length - 1 ? go('intro', { i: i + 1 }) : meta.tut ? chapter(1) : startTut({ hard: S.hard }), i === INTRO.length - 1 ? 'red' : '') }); };
 
 function chapter(ch) {
   S.ch = ch; R.fillBody(S); delete S.flags.zabUsed; B.makeBoard(S, EVENTS); node().done = true; S.q = []; S.q.push({ scr: 'event', data: { id: 'start' + ch } }); S.cur = { scr: 'chapter', data: {} }; C = null; save(); store('snap', S); go('chapter');
@@ -162,7 +163,7 @@ let V = null; const bgOf = () => 'bg' + S.ch;
 SCR.fight = d => {
   if (C?.over && C.key === JSON.stringify(d)) { V = { d }; busy = false; return C.over === 'win' ? won() : lost(); } // closed the game in the last second
   if (C?.playing && C.key === JSON.stringify(d)) { R.beginTurn(S, C); save(); } // closed while the last turn was still on the screen
-  if (!C || C.key !== JSON.stringify(d)) { C = R.startFight(S, d.ids, { kind: d.kind, stake: d.stake }); C.key = JSON.stringify(d); save(); }
+  if (!C || C.key !== JSON.stringify(d)) { C = R.startFight(S, d.ids, { kind: d.kind, stake: d.stake }); C.key = JSON.stringify(d); if (d.tut) tutRig(); save(); }
   fightStage(d); if (C.turn === 1) { say(d.kind === 'b' ? 'boss' : 'start'); } newTurn(true);
 };
 function fightStage(d) {
@@ -212,7 +213,7 @@ function diceUp(p) {
   const q = press; press = null; if (!q) return; clearTimeout(q.t); if (q.long || busy) return;
   if (q.p.y - p.y > 60 && performance.now() - q.at < 500) return reroll(); if (q.i < 0) return;
   const d = C.dice[q.i]; if (!R.toggleHold(S, C, q.i)) { const why = d.gone ? 'zabrana na tę turę' : d.locked ? 'zablokowana, zagra tak, jak leży' : 'uparta, nie da się przerzucić'; float(st.dice[q.i].x, st.dice[q.i].y - 40, why, '', 19); return; }
-  vib(7); S.tips.hold = 1; C.dice.forEach((x, i) => { const v = st.dice[i], t = x.held ? holdSpot(i) : spot(i); if (Math.hypot(v.x - t.x, v.y - t.y) > 2) G.moveDie(v, t); }); refresh();
+  vib(7); S.tips.hold = 1; if (V.d.tut) coach(); C.dice.forEach((x, i) => { const v = st.dice[i], t = x.held ? holdSpot(i) : spot(i); if (Math.hypot(v.x - t.x, v.y - t.y) > 2) G.moveDie(v, t); }); refresh();
 }
 const intentHTML = (e, l) => ENEMIES[e.id].tr === 'mgla' ? `<span>${svg('q')}</span>` : l.map(m => m.k === 'a' ? `<span class="a">${svg('a')}${m.v}${m.n > 1 ? `<small>×${m.n}</small>` : ''}</span>` : m.k === 'b' || m.k === 'm' || m.k === 'h' ? `<span>${svg(m.k)}${m.v}</span>` : m.k === 'w' ? `<span>${svg('w')}</span>` : `<span>${svg(m.k === 'c' ? 'c' : m.k)}${m.k === 'u' || m.k === 'c' ? '' : m.v}</span>`).join('');
 const INT = { a: m => `Uderzy za ${m.v}${m.n > 1 ? `, ${m.n} razy` : ''}.`, b: m => `Zasłoni się: garda ${m.v}.`, m: m => `Zarazi cię: mór ${m.v}.`, h: m => `Wyleczy się o ${m.v}.`, s: m => `Zabierze ci na turę ${m.v} ${pl(m.v, 'kość', 'kości', 'kości')}.`, l: m => `Zablokuje ${m.v} ${pl(m.v, 'kość', 'kości', 'kości')} na następną turę.`, c: () => 'Zamieni jedną ścianę twojej kości w czaszkę do końca walki.', r: m => `Zabierze ci ${m.v} przerzut w następnej turze.`, u: () => 'Nabierze sił i będzie bić mocniej.', w: () => 'Czeka. Szykuje coś dużego.' };
@@ -233,7 +234,7 @@ function refresh() {
   if (V.d.test) testHead(T); G.kick();
 }
 function lifeHTML(hide) { const k = !hide && !busy && V.peek, d = k ? k.hp - S.hp : 0, t = !k ? '' : k.over === 'lose' ? '<span class="minus">śmierć</span>' : d < 0 ? `<span class="minus">−${-d}</span>` : `<span>${d ? '+' + d : 'cało'}</span>`; V.life.innerHTML = `<div class="hpn">${S.hp}<small>/${S.max}</small></div><div class="bar"><u style="width:${S.hp / S.max * 100}%"></u></div><div class="fx">${C.pguard ? `<span>${svg('t')}${C.pguard}</span>` : ''}${C.pmor ? `<span>${svg('m')}${C.pmor}</span>` : ''}${t}</div>`; }
-function say(k, txt) { const s = V?.bark; if (!s || V.d.test) return; s.lastChild.textContent = txt || bark(k); s.firstChild.style.backgroundImage = `url(assets/art/kostucha_${k === 'dance' || k === 'win' || k === 'brk' ? 'smile' : k === 'big' ? 'angry' : 'face'}.webp)`; s.classList.add('on'); clearTimeout(s.t); s.t = setTimeout(() => s.classList.remove('on'), 3400); }
+function say(k, txt) { const s = V?.bark; if (!s || V.d.test || V.d.tut) return; s.lastChild.textContent = txt || bark(k); s.firstChild.style.backgroundImage = `url(assets/art/kostucha_${k === 'dance' || k === 'win' || k === 'brk' ? 'smile' : k === 'big' ? 'angry' : 'face'}.webp)`; s.classList.add('on'); clearTimeout(s.t); s.t = setTimeout(() => s.classList.remove('on'), 3400); }
 function float(x, y, html, cls = '', size) { const f = h('div', 'float ' + cls, html); f.style.left = Math.max(50, Math.min(st.W - 50, x)) + 'px'; f.style.top = y + 'px'; if (size) f.style.fontSize = size + 'px'; ui.append(f); setTimeout(() => f.remove(), 1000); }
 const hand = () => ({ x: st.W * .5 + (Math.random() - .5) * 60, y: st.H - 70, z: 0 });
 async function newTurn(first) {
@@ -248,7 +249,7 @@ function herDice() {
   e.kd.forEach((s, i) => { const b = h('div', '', face([s, s === '-' ? 0 : i === e.cheat ? 7 : 4], 'button')).firstChild; b.onclick = () => { if (busy) return; if (i !== e.cheat) return enemySheet(e); e.kd[i] = '-'; e.cheat = -1; S.caught++; flash(.7); shake(10); vib([30, 30, 90]); say('cheat'); float(st.W / 2, st.tableY - 40, 'Przyłapana!', 'red', 40); herDice(); refresh(); save(); }; f.append(b); }); V.rule.replaceChildren(f);
 }
 function tips() {
-  V.tip?.remove(); if (V.d.test) return; const t = !S.tips.hold ? 'Dotknij kości, żeby ją zatrzymać.' : !S.tips.roll && C.rr > 0 ? 'Takie same znaki mnożą się. Resztę przerzuć.' : !S.tips.play ? 'Zagraj, gdy suma ci pasuje.' : !S.tips.int ? 'Nad wrogiem widać, co zrobi po tobie.' : !S.tips.brk && S.stats.wins >= 1 ? 'Przytrzymaj kość, żeby ją złamać.' : '';
+  V.tip?.remove(); if (V.d.tut) return coach(); if (V.d.test) return; const t = !S.tips.hold ? 'Dotknij kości, żeby ją zatrzymać.' : !S.tips.roll && C.rr > 0 ? 'Takie same znaki mnożą się. Resztę przerzuć.' : !S.tips.play ? 'Zagraj, gdy suma ci pasuje.' : !S.tips.int ? 'Nad wrogiem widać, co zrobi po tobie.' : !S.tips.brk && S.stats.wins >= 1 ? 'Przytrzymaj kość, żeby ją złamać.' : '';
   if (!t) return; if (S.tips.play) { if (S.tips.int) S.tips.brk = 1; S.tips.int = 1; } V.tip = h('div', 'tip line', t); V.tip.style.top = (st.tableY + 9) + 'px'; V.rule.textContent = ''; V.root.append(V.tip);
 }
 async function reroll() {
@@ -307,10 +308,12 @@ async function playTurn() {
 }
 function drawLife(hp, g = C.turn === 1 && C.kreda ? C.kreda : 0) { const k = S.hp, q = C.pguard; S.hp = hp; C.pguard = g; lifeHTML(true); S.hp = k; C.pguard = q; }
 function won() {
+  if (V.d.tut) return endTut(true);
   const d = V.d, r = R.rewards(S, C); C.en.forEach(e => S.flags['got_' + e.id] = (S.flags['got_' + e.id] || 0)); const loot = C.loot; if (d.node != null) { S.board.N[d.node].done = true; S.board.stake = 1; } C = null;
   if (d.kind === 'b') { if (S.ch === 6) push('final'); else { push('memory'); push('scar'); push('nextch'); } } go('reward', { r, loot, kind: d.kind });
 }
 function lost() {
+  if (V.d.tut) return endTut(false);
   const d = V.d; S.stats.falls++; S.dlug++; C = null; S.hp = Math.max(1, Math.round(S.max * .7)); S.q = []; if (d.node != null) { S.board.pos = S.board.prev; } else if (!node().done) node().done = true; const l = R.shuffle(S, S.bones).sort((a, b) => S.body.includes(b.uid) - S.body.includes(a.uid)); go('fall', { l: S.bones.length > 4 ? [l[0].uid, l[l.length - 1].uid] : [] });
 }
 SCR.fall = ({ l }) => { const bs = [...new Set(l)].map(u => R.boneBy(S, u)).filter(Boolean); if (!bs.length) S.fallMax = true; page({ a: 'kostucha_smile', title: 'Porażka', text: S.dlug >= 7 ? 'Tym razem Kostucha nie podaje ci ręki. Kuca obok i liczy kreski palcem, bez pośpiechu.' : `${FALL}\n\n„${bark('fall')}”`, cls: 'short', body: S.dlug >= 7 ? h('p', '', 'To była siódma kreska.') : h('p', '', `Dług: ${S.dlug} z 7. ${bs.length ? 'Którą kość oddajesz?' : 'Nie masz już czego oddać, więc bierze 5 z twojego największego życia.'}`), foot: S.dlug >= 7 ? go1('Dalej', next) : bs.length ? boneList(bs, b => { R.dropBone(S, b.uid); S.stats.broken++; next(); }) : go1('Wstań', () => { S.max = Math.max(20, S.max - 5); S.hp = Math.min(S.hp, S.max); next(); }) }); };
@@ -422,3 +425,29 @@ addEventListener('pagehide', save); document.addEventListener('visibilitychange'
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !/[?&]nosw/.test(location.search)) { navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.ready.then(() => { offline = true; navigator.storage?.persist?.(); const e = document.getElementById('off'); if (e) e.textContent = OFF[1]; }); }
 window.__K = { get S() { return S; }, get C() { return C; }, go, R, B, st, fresh, set S(v) { S = v; }, setC: v => { C = v; }, chapter, get busy() { return busy; }, play: playTurn, reroll };
 Promise.race([document.fonts.ready.then(() => Promise.all(['700 20px Grenze', '400 18px Fell'].map(f => document.fonts.load(f, 'ął5')))), new Promise(r => setTimeout(r, 2500))]).then(() => { G.clearFaces(); G.resize(); go('title', {}, true); });
+
+// ---- tutorial: one guided fight with a rat on a throwaway save, then the real game starts clean
+const TUT = [
+  { k: 'Znaki', t: 'Rzucasz wszystkimi kośćmi naraz. Każda ściana ma znak: <b>ostrze</b> rani, <b>garda</b> osłania, <b>krew</b> leczy, <b>mór</b> truje, <b>czaszka</b> rani ciebie.<br>Masz już dwa ostrza. <b>Dotknij ich</b>, żeby je zatrzymać.' },
+  { k: 'Przerzut', t: 'Zatrzymane kości zjechały na dół i zostaną tak, jak leżą.<br>Resztę rzuć jeszcze raz: naciśnij <b>Przerzuć</b>. Kropki pod napisem to przerzuty, które zostały.' },
+  { k: 'Mnożenie', t: '<b>Takie same znaki mnożą się</b>: suma oczek razy liczba kości. Trzy ostrza po 2 to 6 × 3, czyli 18.<br>Gdy suma ci pasuje, naciśnij <b>Zagraj</b>.' },
+  { k: 'Zamiar wroga', t: 'Nad szczurem widać, co zrobi po twoim ruchu. Dotknij go, żeby przeczytać więcej.<br>Gdy szykuje cios, <b>garda</b> go zatrzyma. Albo bij mocniej i skończ walkę wcześniej.' },
+  { k: 'Łamanie', t: '<b>Przytrzymaj palec na kości</b>, żeby ją złamać. W tej turze liczy się za trzy, potem znika na zawsze.<br>To ruch na ostatnią chwilę. Tutaj nic nie tracisz, spróbuj.' },
+  { k: 'Twoja gra', t: 'Dalej grasz sam. Pokonaj szczura.' },
+];
+function startTut(o) { S = R.newGame(4242, 0); S.tut = o; S.tutI = 0; S.q = []; C = null; go('fight', { tut: 1, ids: ['szczury'], kind: 'n' }); }
+function tutRig() { const e = C.en[0]; e.hp = e.max = 44; [3, 0, 0, 2, 2].forEach((f, i) => { if (C.dice[i]) C.dice[i].face = f; }); }
+function coach() {
+  const step = () => { const c = S.tutI; if (c === 0 && (C.dice.some(d => d.held) || C.turn > 1)) return 1; if (c === 1 && (C.rr < C.rrMax || C.turn > 1)) return 2; if (c === 2 && C.turn > 1) return 3; if (c === 3 && C.turn > 2) return 4; if (c === 4 && (C.turn > 3 || C.breakUid != null)) return 5; return c; };
+  let n; while ((n = step()) !== S.tutI) S.tutI = n;
+  V.coach?.remove(); const x = TUT[S.tutI], box = h('div', 'coach rise', `<small>Nauka ${Math.min(S.tutI + 1, TUT.length - 1)} z ${TUT.length - 1}: ${x.k}</small><p>${x.t}</p>`);
+  box.append(h('button', 'lnk', 'Pomiń naukę', () => ask('Pominąć naukę?', 'Zasady znajdziesz potem w menu.', 'Pomiń', () => endTut(null))));
+  V.coach = box; V.root.append(box); V.rule.textContent = '';
+}
+function endTut(win) {
+  const o = S.tut; setMeta({ tut: 1 }); const done = () => { if (o.title) { S = null; C = null; return go('title'); } S = R.newGame(undefined, o.hard); S.q = []; S.tips = { hold: 1, roll: 1, play: 1, int: 1, brk: 1 }; C = null; chapter(1); };
+  if (win === null) return done();
+  C = null; page({ a: win ? 'kostucha_smile' : 'kostucha', title: win ? 'Umiesz grać' : 'Szczur wygrał', cls: 'nomenu',
+    text: (win ? 'Szczur leży.' : 'Szczur wygrał, ale to była tylko próba.') + '\n\nZapamiętaj trzy rzeczy: takie same znaki mnożą się, nad wrogiem widać jego ruch, a złamana kość bije za trzy i przepada.',
+    foot: go1(o.title ? 'Wróć do menu' : 'Zaczynamy naprawdę', done, 'red') });
+}
