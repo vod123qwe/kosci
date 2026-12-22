@@ -1,0 +1,6 @@
+_src/
+lab.json
+.claude/
+node_modules/
+*.log
+docs/

@@ -1,0 +1,107 @@
+{
+ "szkielet": {
+  "desc": "A single human skeleton standing upright, strict front view, symmetrical, arms slightly away from the body, hands open, isolated cut-out on an empty black void, only the bones are drawn",
+  "extra": "Every pixel around the bones is flat pure black. No background lines, no hatching outside the bones, no rays, no paper, no plate. No red anywhere.",
+  "plain": true,
+  "seed": 102,
+  "nored": true
+ },
+ "dziad": {
+  "extra": "Show the whole standing figure from hat to bare feet, drawn small, with a wide band of empty black above the hat and below the feet.",
+  "seed": 101
+ },
+ "grabarz": {
+  "extra": "Show the whole standing figure from hat to both boots, drawn small, with a wide band of empty black above the hat and below the boots.",
+  "seed": 101
+ },
+ "licho": {
+  "extra": "Show the whole standing figure from head to both bare feet, drawn small, with a wide band of empty black below the feet.",
+  "seed": 101
+ },
+ "medyk": {
+  "extra": "Show the whole standing figure from hat to both boots, drawn small, with a wide band of empty black above and below.",
+  "seed": 101
+ },
+ "leszy": {
+  "extra": "Show the whole standing giant from antler tips to root feet, drawn small, with a wide band of empty black on all sides.",
+  "seed": 101
+ },
+ "mamuna": {
+  "desc": "Mamuna, an ugly swamp demon woman with tangled hair and a hunched back, cradling a short thick wooden log wrapped tightly in swaddling rags, the bare bark and sawn end of the log showing where a face would be, there is no child",
+  "extra": "Full figure with feet, wide black margin.",
+  "seed": 101
+ },
+ "zmora": {
+  "desc": "Zmora the nightmare: a solid black spindly shadow spirit, its body almost completely black with only thin ivory rim lines, face like a flat pale wooden mask, extremely long needle fingers, crouching alone",
+  "extra": "No bed, no furniture, nothing but the creature.",
+  "seed": 101
+ },
+ "bezkost": {
+  "desc": "A boneless monster: an empty human skin hide standing like a sagging wet sack, no skeleton inside, the head is a flattened deflated mask drooping sideways with two empty eye holes and a long stretched gaping mouth, both arms are flat limp flaps of skin trailing on the ground, legs collapsed into thick folds at the bottom, creased and stitched leather texture",
+  "extra": "It is not a person in clothes, no robe, no hood. No red anywhere.",
+  "plain": true,
+  "seed": 101
+ },
+ "ognik": {
+  "desc": "A will-o-the-wisp: a large ball of fire floating in the empty night air with a small screaming skull inside the flames, a few tufts of marsh grass far below it",
+  "extra": "There is no person, no body, no robe, only the flame, the skull and grass.",
+  "plain": true,
+  "seed": 101
+ },
+ "rycerz": {
+  "desc": "A dead knight from a crypt in full rusted plate armour, skull visible in the open helmet, both hands resting on the grip of one single long two-handed sword planted point down in front of him",
+  "extra": "Exactly one sword.",
+  "seed": 101
+ },
+ "cien": {
+  "desc": "A living shadow: a completely black flat silhouette of a man with impossibly long stretched arms and fingers, edged only by a thin ivory outline, crawling over a wooden table towards the viewer, two small red eyes are the only detail inside the black shape",
+  "plain": true,
+  "seed": 101
+ },
+ "sobowtor": {
+  "desc": "A figure in a heavy winter coat whose face is a completely smooth blank oval like a frosted mirror with no eyes, no nose and no mouth, its hands made of mismatched old bones, frost on the collar",
+  "plain": true,
+  "seed": 101
+ },
+ "ev_row": {
+  "desc": "A person in a heavy winter coat lying still in a deep snowy roadside ditch at night seen from above, face turned away into the collar, one bare open hand in the snow, falling snow, a tiny lantern light far away",
+  "plain": true,
+  "seed": 101
+ },
+ "ev_grob": {
+  "desc": "An open dark grave pit with a spade stuck upright in the heap of earth beside it, a skeleton hand with its forearm rising vertically up out of the dark hole, fingers spread, crooked wooden crosses, black empty night sky without moon",
+  "extra": "No red anywhere.",
+  "plain": true,
+  "seed": 102,
+  "nored": true
+ },
+ "ev_chata": {
+  "desc": "Baba Yaga's hut: a small crooked wooden log cabin with a steep roof standing high in the air on top of two giant scaly bird legs with long claws that grow out from under its floor, smoke from the chimney, fence of bones and skulls, dark forest",
+  "extra": "The cabin itself has the legs. There is no bird, no rooster, no hen anywhere.",
+  "plain": true,
+  "seed": 101
+ },
+ "bg3": {
+  "desc": "A dense primeval forest at night, enormous twisted trunks and roots, a tiny empty path in the middle",
+  "extra": "Nobody is on the path. No red anywhere.",
+  "plain": true,
+  "seed": 101
+ },
+ "end_pionek": {
+  "desc": "A close view of a game board crowded with many small human shaped bone pawns, one single large skeleton hand reaching in from above and putting down a new pawn",
+  "extra": "Only one hand, no people, no faces.",
+  "plain": true,
+  "seed": 101
+ },
+ "end_partia": {
+  "desc": "A Slavic village on a bright winter morning, smoke from the chimneys, small villagers in thick coats and scarves seen from behind clearing snow, open doors, a few broken bone dice lying in the snow in the foreground",
+  "plain": true,
+  "seed": 101
+ },
+ "bg1": {
+  "desc": "Winter crossroads at night: on a snowy hill stands a simple old wooden gallows, one upright post with one horizontal arm and a diagonal brace, a short frayed rope hanging from the arm with a crow sitting on top of the beam. Two snowy roads cross below the hill, fields, bare trees at both sides, a small moon",
+  "extra": "The gallows is long abandoned and empty. No cross, no crucifix, no body, no chair, no people. Nothing red.",
+  "seed": 304,
+  "nored": true
+ }
+}
