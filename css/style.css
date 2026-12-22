@@ -97,6 +97,7 @@ button:disabled { opacity: .38; }
 
 /* fight */
 .fight { position: absolute; inset: 0; pointer-events: none !important; }
+.fight .ctl .rnd { pointer-events: auto; }
 .bark { position: absolute; left: 60px; right: 16px; top: calc(var(--st) + 10px); min-height: 40px; display: flex; gap: 9px; align-items: center; font: italic 400 17px/1.2 Fell; transition: opacity .35s, transform .35s; opacity: 0; transform: translateY(-8px); z-index: 2; text-shadow: 0 0 6px var(--ink), 0 0 3px var(--ink), 0 0 2px var(--ink); }
 .bark.on { opacity: 1; transform: none; } .bark i { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #15110D 50% 18% / 165% no-repeat; border: 1px solid var(--dim); }
 .en { position: absolute; pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
