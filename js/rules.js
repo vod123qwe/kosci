@@ -230,6 +230,13 @@ export function play(S, C) {
   }
 }
 
+// Plays the turn on a copy: exactly how much life everyone has after it.
+export function peek(S0, C0) {
+  const { S, C } = JSON.parse(JSON.stringify({ S: { ...S0, board: null, fight: null, q: null }, C: C0 })), ev = play(S, C), en = C0.en.map(e => e.hp);
+  for (const x of ev) if (x.e === 'ehit') en[x.i] = Math.min(en[x.i], x.ehp); else if (x.e === 'die' || x.e === 'rise') en[x.i] = 0;
+  return { hp: S.hp, over: C.over, en };
+}
+
 // ---- rewards, defeat, shop
 export function rewards(S, C) {
   const o = [], last = C.en[ri(S, C.en.length)].id; const own = BONES[last] && !(S.flags['got_' + last] >= 2) ? makeBone(S, last) : randomBone(S, S.ch);
