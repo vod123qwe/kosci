@@ -225,15 +225,19 @@ function plate(i) {
 }
 const ragC = (fill, line, s) => { let d = ''; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, r = 46 + Math.sin(i * s) * 1.8 + Math.cos(i * 2.7 * s) * 1.4; d += `${i ? 'L' : 'M'}${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}`; } return `<svg class="bg" viewBox="0 0 100 100" aria-hidden="true"><path d="${d}Z" fill="${fill}" stroke="${line}" stroke-width="2.500"/></svg>`; };
 function refresh() {
-  const T = V.calc = R.calc(S, C); V.peek = V.d.test || busy ? null : R.peek(S, C); const fog = C.en.some(e => e.hp > 0 && ENEMIES[e.id].tr === 'mgla'); C.en.forEach((_, i) => plate(i));
+  const T = V.calc = R.calc(S, C); V.peek = V.d.test || busy ? null : R.peek(S, C); C.en.forEach((_, i) => plate(i));
   const seen = V.sumKey || '', key = []; V.sum.replaceChildren(); if (!busy) for (const s of ['o', 't', 'k', 'm', 'c']) { const q = T[s]; if (!q.n && !(s === 't' && T.extra)) continue; const val = s === 'c' ? (T.dance ? q.pow : -T.pain) : s === 't' ? q.pow + T.extra : q.pow; const b = h('button', '', `<span class="${s === 'c' && !T.dance ? 'bad' : ''}">${svg(s)}<span class="${T.hasWild && T.wild === s ? 'w' : ''}">${s === 'c' && !T.dance ? '−' + T.pain : val}</span></span><small>${s === 'c' && T.dance ? 'taniec' : `${q.sum} × ${q.mul}`}</small>`, () => { if (T.hasWild && s !== 'c' && !busy) { C.wildTo = s; vib(8); refresh(); } else symSheet(); }); key.push(s + val); if (seen.includes(s + val)) b.style.animation = 'none'; V.sum.append(b); } V.sumKey = key.join();
   if (T.hasWild && !busy) for (const s of ['o', 't', 'k', 'm']) if (!T[s].n) { const b = h('button', '', `<span style="opacity:.42">${svg(s)}</span><small>duch tu</small>`, () => { if (busy) return; C.wildTo = s; vib(8); refresh(); }); b.style.animation = 'none'; b.style.flexBasis = '46px'; V.sum.append(b); }
-  lifeHTML(fog); const can = !busy && C.rr > 0 && C.dice.some(d => !d.held && R.canRoll(S, C, d));
+  lifeHTML(true); const can = !busy && C.rr > 0 && C.dice.some(d => !d.held && R.canRoll(S, C, d));
   V.roll.innerHTML = ragC('#14100D', can ? '#E9DFC8' : '#3A342B', 1.7) + `<span>Przerzuć</span><span class="dots">${Array.from({ length: C.rrMax }, (_, i) => `<i class="${i < C.rr ? '' : 'off'}"></i>`).join('')}</span>`; V.roll.disabled = !can;
   V.play.innerHTML = ragC('#B3261E', '#B3261E', 2.3) + `<span>${V.d.test ? 'Dość' : 'Zagraj'}</span>`; V.play.disabled = busy; V.play.classList.toggle('pulse', !busy && !can);
   if (V.d.test) testHead(T); G.kick();
 }
-function lifeHTML(hide) { const k = !hide && !busy && V.peek, d = k ? k.hp - S.hp : 0, t = !k ? '' : k.over === 'lose' ? '<span class="minus">śmierć</span>' : d < 0 ? `<span class="minus">−${-d}</span>` : `<span>${d ? '+' + d : 'cało'}</span>`; V.life.innerHTML = `<div class="hpn">${S.hp}<small>/${S.max}</small></div><div class="bar"><u style="width:${S.hp / S.max * 100}%"></u></div><div class="fx">${C.pguard ? `<span>${svg('t')}${C.pguard}</span>` : ''}${C.pmor ? `<span>${svg('m')}${C.pmor}</span>` : ''}${t}</div>`; }
+// Next to the life stand the raw numbers only: every blow on its own and the guard. The player does the sums, so no total and no result here.
+function lifeHTML(plan) {
+  const on = plan && !busy && V.peek, own = on ? V.calc.t.pow + V.calc.extra : 0, hits = !on ? [] : C.en.filter(e => e.hp > 0).flatMap(e => ENEMIES[e.id].tr === 'mgla' ? ['?'] : R.intent(S, C, e).filter(m => m.k === 'a').map(m => m.v + (m.n > 1 ? `<small>×${m.n}</small>` : '')));
+  V.life.innerHTML = `<div class="hpn">${S.hp}<small>/${S.max}</small></div><div class="bar"><u style="width:${S.hp / S.max * 100}%"></u></div><div class="fx${hits.length > 2 ? ' many' : ''}">${hits.length ? `<span class="hit">${svg('a')}${hits.map(x => `<b>${x}</b>`).join('')}</span>` : ''}</div><div class="fx">${C.pguard || own ? `<span>${svg('t')}${C.pguard ? `<b>${C.pguard}</b>` : ''}${own ? `<b>${C.pguard ? '+' : ''}${own}</b>` : ''}</span>` : ''}${C.pmor ? `<span>${svg('m')}<b>${C.pmor}</b></span>` : ''}</div>`;
+}
 function say(k, txt) { const s = V?.bark; if (!s || V.d.test || V.d.tut) return; s.lastChild.textContent = txt || bark(k); s.firstChild.style.backgroundImage = `url(assets/art/kostucha_${k === 'dance' || k === 'win' || k === 'brk' ? 'smile' : k === 'big' ? 'angry' : 'face'}.webp)`; s.classList.add('on'); clearTimeout(s.t); s.t = setTimeout(() => s.classList.remove('on'), 3400); }
 function float(x, y, html, cls = '', size) { const f = h('div', 'float ' + cls, html); f.style.left = Math.max(50, Math.min(st.W - 50, x)) + 'px'; f.style.top = y + 'px'; if (size) f.style.fontSize = size + 'px'; ui.append(f); setTimeout(() => f.remove(), 1000); }
 const hand = () => ({ x: st.W * .5 + (Math.random() - .5) * 60, y: st.H - 70, z: 0 });
@@ -306,7 +310,7 @@ async function playTurn() {
   if (C.over === 'lose') { V.life.style.opacity = .4; flash(1, '#000'); await wait(700); return lost(); }
   R.beginTurn(S, C); save(); st.dice = st.dice.filter(d => !d.gone && C.dice.some(q => q.uid === d.uid)); if (C.dice.length !== C0.length) layout(); newTurn();
 }
-function drawLife(hp, g = C.turn === 1 && C.kreda ? C.kreda : 0) { const k = S.hp, q = C.pguard; S.hp = hp; C.pguard = g; lifeHTML(true); S.hp = k; C.pguard = q; }
+function drawLife(hp, g = C.turn === 1 && C.kreda ? C.kreda : 0) { const k = S.hp, q = C.pguard; S.hp = hp; C.pguard = g; lifeHTML(); S.hp = k; C.pguard = q; }
 function won() {
   if (V.d.tut) return endTut(true);
   const d = V.d, r = R.rewards(S, C); C.en.forEach(e => S.flags['got_' + e.id] = (S.flags['got_' + e.id] || 0)); const loot = C.loot; if (d.node != null) { S.board.N[d.node].done = true; S.board.stake = 1; } C = null;
@@ -431,7 +435,7 @@ const TUT = [
   { k: 'Znaki', t: 'Rzucasz wszystkimi kośćmi naraz. Każda ściana ma znak: <b>ostrze</b> rani, <b>garda</b> osłania, <b>krew</b> leczy, <b>mór</b> truje, <b>czaszka</b> rani ciebie.<br>Masz już dwa ostrza. <b>Dotknij ich</b>, żeby je zatrzymać.' },
   { k: 'Przerzut', t: 'Zatrzymane kości zjechały na dół i zostaną tak, jak leżą.<br>Resztę rzuć jeszcze raz: naciśnij <b>Przerzuć</b>. Kropki pod napisem to przerzuty, które zostały.' },
   { k: 'Mnożenie', t: '<b>Takie same znaki mnożą się</b>: suma oczek razy liczba kości. Trzy ostrza po 2 to 6 × 3, czyli 18.<br>Gdy suma ci pasuje, naciśnij <b>Zagraj</b>.' },
-  { k: 'Zamiar wroga', t: 'Nad szczurem widać, co zrobi po twoim ruchu. Dotknij go, żeby przeczytać więcej.<br>Gdy szykuje cios, <b>garda</b> go zatrzyma. Albo bij mocniej i skończ walkę wcześniej.' },
+  { k: 'Zamiar wroga', t: 'Nad szczurem widać, co zrobi po twoim ruchu. Dotknij go, żeby przeczytać więcej.<br>Gdy szykuje cios, widać go też pod twoim życiem, a niżej twoją <b>gardę</b>. Czego garda nie zatrzyma, to cię zrani.' },
   { k: 'Łamanie', t: '<b>Przytrzymaj palec na kości</b>, żeby ją złamać. W tej turze liczy się za trzy, potem znika na zawsze.<br>To ruch na ostatnią chwilę. Tutaj nic nie tracisz, spróbuj.' },
   { k: 'Twoja gra', t: 'Dalej grasz sam. Pokonaj szczura.' },
 ];
