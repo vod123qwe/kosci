@@ -4,7 +4,7 @@ Mroczna gra planszowa RPG na telefon. Siadasz do stołu z Kostuchą i rzucasz w�
 
 **Graj:** https://vod123qwe.github.io/kosci/
 
-- Jedna kampania: sześć plansz, 34 przeciwników, 37 zdarzeń, pięć zakończeń.
+- Jedna kampania: sześć plansz, 34 przeciwników, 50 zdarzeń, pięć zakończeń.
 - Takie same znaki mnożą się. Kości, którymi rzucasz, wyrywasz pokonanym potworom i wkładasz w swój szkielet.
 - Działa bez internetu po pierwszym otwarciu. Zapisuje się po każdym kroku. Bez dźwięku, bez reklam, bez konta.
 

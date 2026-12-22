@@ -30,7 +30,9 @@ export function makeBoard(S, events) {
   for (let i = 0; i < 3; i++) if (d1[i] === 'ogien' || d1[i] === 'kram') { const j = 3 + d1.slice(3).findIndex(x => x === 'walka' || x === 'zdarzenie'); [d1[i], d1[j]] = [d1[j], d1[i]]; }
   low.forEach((n, i) => N[n].t = d1[i]); high.forEach((n, i) => N[n].t = d2[i]);
   N[0].ev = 'start' + S.ch; N[rows[4][0]].ev = 'klucz' + S.ch;
-  const pool = shuffle(S, events.filter(e => e.ch === S.ch && !e.fix && !S.usedEv.includes(e.id))).concat(shuffle(S, events.filter(e => e.ch === 0 && !S.usedEv.includes(e.id))));
+  // three of the chapter's own events first, then the shared ones, then the rest of the chapter's
+  const own = shuffle(S, events.filter(e => e.ch === S.ch && !e.fix && !S.usedEv.includes(e.id)));
+  const pool = own.slice(0, 3).concat(shuffle(S, events.filter(e => e.ch === 0 && !S.usedEv.includes(e.id))), own.slice(3));
   for (const n of shuffle(S, N.filter(n => n.t === 'zdarzenie'))) { const e = pool.shift(); if (e) n.ev = e.id; else n.t = 'walka'; }
   const max = 7 + (has(S, 'gromnica') ? 3 : 0);
   S.board = { N, pos: 0, prev: 0, k: null, candle: max, max, card: pick(S, ['trup', 'zasyp', 'nuda']), stake: 1, burns: 0 };
