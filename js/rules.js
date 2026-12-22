@@ -114,11 +114,11 @@ function tally(S, C, wild) {
     x.v += a; if (b.t === 'samotna' && cnt[s] === 1 && s !== 'c') x.v *= 3;
   }
   if (anyTrait(C, 'pech')) { const b = L.filter(x => x.s !== '-' && x.s !== 'c' && x.d.uid !== C.breakUid).sort((a, b) => b.v - a.v)[0]; if (b) { b.void = true; b.v = 0; b.w = 0; } }
-  const G = {}; for (const s of GR) { const l = L.filter(x => x.s === s && !x.void); const n = l.reduce((a, x) => a + x.w, 0), sum = l.reduce((a, x) => a + x.v * x.w, 0); G[s] = { n, sum, mul: n, pow: 0, ids: l.map(x => x.i) }; }
+  const G = {}; for (const s of GR) { const l = L.filter(x => x.s === s && !x.void); const n = l.reduce((a, x) => a + x.w, 0), sum = l.reduce((a, x) => a + x.v * x.w, 0); G[s] = { n, sum, mul: n, bon: [], pow: 0, ids: l.map(x => x.i) }; }
   const kinds = GR.filter(s => G[s].n > 0).length, rain = has(S, 'paciorki') && kinds >= 4 ? 1.5 : 1;
-  for (const s of GR) { const g = G[s]; if (g.n === 2 && has(S, 'karta')) g.mul = 3; g.pow = g.sum * g.mul * rain; }
-  if (G.o.n >= 4 && has(S, 'gwozdz')) G.o.pow *= 1.25;
-  G.dance = G.c.n >= (has(S, 'dzwonek') ? 2 : 3); if (G.dance && has(S, 'b_czaszka')) G.c.pow *= 1.5;
+  for (const s of GR) { const g = G[s]; if (g.n === 2 && has(S, 'karta')) g.mul = 3; g.pow = g.sum * g.mul * rain; if (rain > 1) g.bon.push(rain); }
+  if (G.o.n >= 4 && has(S, 'gwozdz')) { G.o.pow *= 1.25; G.o.bon.push(1.25); }
+  G.dance = G.c.n >= (has(S, 'dzwonek') ? 2 : 3); if (G.dance && has(S, 'b_czaszka')) { G.c.pow *= 1.5; G.c.bon.push(1.5); }
   G.pain = G.dance ? 0 : Math.ceil(G.c.sum * (has(S, 'rozaniec') ? .5 : 1) * (has(S, 'b_czaszka') ? .5 : 1));
   G.extra = (has(S, 'ziemia') ? L.filter(x => x.s === '-').length * p * 3 : 0) + (has(S, 'klebek') ? C.rr * p * 3 : 0);
   G.drain = L.filter(x => x.b.t === 'krwiopijca' && x.s !== '-' && x.s !== 'c' && !x.void).length * 2;
@@ -228,13 +228,6 @@ export function play(S, C) {
     if (C.over === 'win') { S.ob += C.loot; S.stats.wins++; for (const b of S.bones) if (b.t === 'rosnaca') { const l = b.f.filter(f => f[0] !== '-' && f[0] !== 'c'); if (l.length) pick(S, l)[1]++; } }
     push(C.over || 'none'); return ev;
   }
-}
-
-// Plays the turn on a copy: exactly how much life everyone has after it.
-export function peek(S0, C0) {
-  const { S, C } = JSON.parse(JSON.stringify({ S: { ...S0, board: null, fight: null, q: null }, C: C0 })), ev = play(S, C), en = C0.en.map(e => e.hp);
-  for (const x of ev) if (x.e === 'ehit') en[x.i] = Math.min(en[x.i], x.ehp); else if (x.e === 'die' || x.e === 'rise') en[x.i] = 0;
-  return { hp: S.hp, over: C.over, en };
 }
 
 // ---- rewards, defeat, shop
