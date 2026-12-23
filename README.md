@@ -20,4 +20,4 @@ Czysty JavaScript bez bibliotek i bez budowania. `node server.js` i http://local
 - `tools/sim.mjs` symulator, który sprawdza trudność: `node tools/sim.mjs 100`
 - `tools/build-sw.mjs` lista plików do gry offline, uruchom po każdej zmianie
 
-Fonty: Grenze Gotisch i IM Fell English, licencja SIL OFL 1.1. Ryciny powstały w modelu graficznym uruchomionym lokalnie i zostały przerobione na trzy kolory.
+Fonty: Grenze Gotisch i IM Fell English, licencja SIL OFL 1.1. Ryciny powstały w modelu graficznym uruchomionym lokalnie, a 13 rycin do nowszych zdarzeń w generatorze obrazów Figmy. Wszystkie zostały przerobione na trzy kolory.
