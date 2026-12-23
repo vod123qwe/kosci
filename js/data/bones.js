@@ -1,11 +1,11 @@
 // Bones = dice. Face notation: symbol + pips. o blade, t guard, k blood, m plague, c skull, d ghost (wild), - blank.
 export const SYM = {
-  o: { n: 'ostrze', d: 'Rani wroga. Nadmiar przechodzi na następnego.' },
-  t: { n: 'garda', d: 'Osłania cię w turze wroga.' },
+  o: { n: 'ostrze', d: 'Rani wroga. Gdy ten padnie, reszta ciosu trafia w następnego.' },
+  t: { n: 'garda', d: 'Zatrzymuje ciosy wroga w tej turze.' },
   k: { n: 'krew', d: 'Leczy.' },
-  m: { n: 'mór', d: 'Omija gardę. Co turę rani tyle, ile go jest, potem maleje o połowę.' },
-  c: { n: 'czaszka', d: 'Rani ciebie. Trzy naraz to Taniec śmierci: bije wszystkich wrogów.' },
-  d: { n: 'duch', d: 'Dołącza do wybranego znaku, byle nie do czaszek.' },
+  m: { n: 'mór', d: 'Trucizna. Omija gardę i rani co turę, za każdym razem o połowę słabiej.' },
+  c: { n: 'czaszka', d: 'Rani ciebie. Za to trzy naraz biją wszystkich wrogów. To Taniec śmierci.' },
+  d: { n: 'duch', d: 'Zastępuje dowolny znak oprócz czaszki. Ty wybierasz który.' },
   '-': { n: 'puste', d: 'Nic.' },
 };
 export const SLOTS = [
