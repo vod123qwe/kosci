@@ -133,53 +133,44 @@ function drawEnemy(e, i) {
   g.restore();
 }
 
-// ---- the board: a night walk. Footprints join the fields, mist hides the ones you have not seen, your own trail is red
-const glow = {};
+// ---- the board: one groove cut in a plank. Roads and fields share an outline, fields within reach are filled with bone, your own trail is red
 let groundTex = null;
 function ground(im) { // the chapter engraving, scaled once and darkened towards the top and the bottom
   if (groundTex && groundTex.im === im && groundTex.width === cv.width && groundTex.height === cv.height) return groundTex; const c = groundTex = document.createElement('canvas'); c.im = im; c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'), s = Math.max(c.width / im.width, c.height / im.height);
   x.drawImage(im, (c.width - im.width * s) / 2, (c.height - im.height * s) / 2, im.width * s, im.height * s); const v = x.createLinearGradient(0, 0, 0, c.height); v.addColorStop(0, 'rgba(11,9,8,.5)'); v.addColorStop(.5, 'rgba(11,9,8,.15)'); v.addColorStop(1, 'rgba(11,9,8,.8)'); x.fillStyle = v; x.fillRect(0, 0, c.width, c.height); return c;
 }
-function halo(c, x, y, r, a = 1) { let h = glow[c]; if (!h) { h = glow[c] = document.createElement('canvas'); h.width = h.height = 96; const q = h.getContext('2d'), G = q.createRadialGradient(48, 48, 6, 48, 48, 48); G.addColorStop(0, `rgba(${c},1)`); G.addColorStop(1, `rgba(${c},0)`); q.fillStyle = G; q.fillRect(0, 0, 96, 96); } g.globalAlpha = a; g.drawImage(h, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; }
-function place(k, x, y, s, fill) { g.save(); g.translate(x, y); g.scale(s / 32, s / 32); g.translate(-16, -16); const p = path2d(k); g.strokeStyle = COL.ink; g.lineWidth = 160 / s; g.lineJoin = 'round'; g.stroke(p); g.fillStyle = fill; g.fill(p, 'evenodd'); g.restore(); }
-function steps(a, b, z, o) { // o: { here: is the pawn at an end, c: colour, a: opacity, walk: light the prints one by one }
-  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), r = (o.here ? 25 : 22) * z; if (L < r * 2) return; const q = (seedR(a.id * 7 + b.id) - .5) * 26, ux = dx / L, uy = dy / L;
-  const x0 = a.x + ux * r, y0 = a.y + uy * r, x1 = b.x - ux * r, y1 = b.y - uy * r, cx = (a.x + b.x) / 2 - uy * q, cy = (a.y + b.y) / 2 + ux * q, n = Math.max(2, Math.round((L - r * 2) / 10)); g.fillStyle = o.c; g.globalAlpha = o.a; if (!o.walk) g.beginPath();
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, u = 1 - t, X = u * u * x0 + 2 * u * t * cx + t * t * x1, Y = u * u * y0 + 2 * u * t * cy + t * t * y1, h = Math.atan2(u * (cy - y0) + t * (y1 - cy), u * (cx - x0) + t * (x1 - cx)), c = Math.cos(h), s = Math.sin(h), w = i % 2 ? 3 : -3, px = X - s * w, py = Y + c * w;
-    if (o.walk) { g.globalAlpha = calm ? 1 : .6 + .4 * Math.max(0, Math.sin(st.tick * .5 - (o.walk > 0 ? i : n - i) * .8)); g.beginPath(); }
-    g.moveTo(px + c * 1.4 + 2.7 * c, py + s * 1.4 + 2.7 * s); g.ellipse(px + c * 1.4, py + s * 1.4, 2.7, 1.7, h, 0, 7); g.moveTo(px - c * 2.6 + 1.4 * c, py - s * 2.6 + 1.4 * s); g.ellipse(px - c * 2.6, py - s * 2.6, 1.4, 1.3, h, 0, 7); if (o.walk) g.fill();
-  }
-  if (!o.walk) g.fill(); g.globalAlpha = 1;
-}
-function mist(n, z, a) { g.strokeStyle = COL.bone; g.lineCap = 'round'; g.lineWidth = 2; g.globalAlpha = a; g.beginPath(); for (let i = -2; i <= 2; i++) { const w = (23 - Math.abs(i) * 5) * (.8 + seedR(n.id * 3 + i) * .5) * z, x = n.x + ((seedR(n.id + i * 7) - .5) * 14 + (calm ? 0 : Math.sin(st.tick * .12 + i + n.id) * 2)) * z, y = n.y + i * 6 * z; g.moveTo(x - w, y); g.quadraticCurveTo(x, y - 5, x + w, y + 1); } g.stroke(); g.globalAlpha = 1; g.lineCap = 'butt'; }
+function icon(k, x, y, s, fill, a = 1) { if (a <= 0) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(s / 32, s / 32); g.translate(-16, -16); g.fillStyle = fill; g.fill(path2d(k), 'evenodd'); g.restore(); }
+function road(a, b, r = 0) { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, q = (seedR(a.id * 7 + b.id) - .5) * 16, ux = dx / L, uy = dy / L; g.moveTo(a.x + ux * r, a.y + uy * r); g.quadraticCurveTo((a.x + b.x) / 2 - uy * q, (a.y + b.y) / 2 + ux * q, b.x - ux * r, b.y - uy * r); }
 function fieldName(B, n) { // under the field, or above it when something stands below
-  const p = B.pawn, r = 21 * B.z, near = k => B.n.some(o => o !== n && Math.abs(o.x - n.x) < 58 && (o.y - n.y) * k > 20 && (o.y - n.y) * k < r + 48), up = near(1) && !near(-1) || Math.abs(n.x - p.x) < 60 && p.y > n.y && p.y - n.y < 106;
+  const p = B.pawn, r = 23 * B.z, near = k => B.n.some(o => o !== n && Math.abs(o.x - n.x) < 58 && (o.y - n.y) * k > 20 && (o.y - n.y) * k < r + 48), up = near(1) && !near(-1) || Math.abs(n.x - p.x) < 60 && p.y > n.y && p.y - n.y < 106;
   g.font = '600 16px Grenze'; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = COL.ink; g.fillStyle = COL.bone; const w = g.measureText(n.label).width / 2 + 6, x = Math.max(w, Math.min(st.W - w, n.x)), y = up ? n.y - r - 7 : n.y + r + 16; g.strokeText(n.label, x, y); g.fillText(n.label, x, y);
 }
 function drawBoard() {
   const B = st.board; if (!B) return; const p = B.pawn, im = art(B.bg), z = B.z || 1;
-  const R = (140 + 230 * B.light) * (1 + jit(77, .02)), bg = im && im.ok ? ground(im) : null;
+  const R = (120 + 190 * B.light) * (1 + jit(77, .02)), bg = im && im.ok ? ground(im) : null;
   if (bg) {
     if (!st.tmp) st.tmp = document.createElement('canvas'); const c = st.tmp, d = st.dpr; if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
     // the candle: only the lit square around the pawn is worth painting twice
     const x0 = Math.max(0, Math.floor(p.x - R)), y0 = Math.max(0, Math.floor(p.y - R)), w = Math.min(st.W, Math.ceil(p.x + R)) - x0, h = Math.min(st.H, Math.ceil(p.y + R)) - y0, gr = x.createRadialGradient(p.x, p.y, 10, p.x, p.y, R); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(.6, 'rgba(0,0,0,.27)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.globalAlpha = .24; g.drawImage(bg, 0, 0, st.W, st.H); g.globalAlpha = 1;
+    g.globalAlpha = .17; g.drawImage(bg, 0, 0, st.W, st.H); g.globalAlpha = 1;
     x.save(); x.beginPath(); x.rect(x0, y0, w, h); x.clip(); x.globalCompositeOperation = 'copy'; x.fillStyle = gr; x.fillRect(x0, y0, w, h); x.globalCompositeOperation = 'source-in'; x.drawImage(bg, 0, 0, st.W, st.H); x.restore(); g.drawImage(c, x0 * d, y0 * d, w * d, h * d, x0, y0, w, h);
   }
-  const can = n => B.can.includes(n.id), gone = n => n.t === 'popiol' && n.seen; for (const n of B.n) halo('11,9,8', n.x, n.y, 42 * z, n.seen || can(n) || n.t === 'boss' ? .9 : .55);
-  for (const n of B.n) for (const m of n.l) if (m > n.id) {
-    const b = B.n[m]; if (n.t === 'popiol' || b.t === 'popiol') continue; const from = n.id === B.pos, here = from || m === B.pos, on = from ? can(b) : here && can(n), been = B.trail.includes(n.id + '-' + m);
-    steps(n, b, z, been ? { here, c: COL.hot, a: 1 } : { here, c: COL.bone, a: n.seen || b.seen ? .6 : .36, walk: on ? from ? 1 : -1 : 0 });
-  }
+  const can = n => B.can.includes(n.id), gone = n => n.t === 'popiol', old = n => n.done && n.t !== 'kram' && n.id !== B.pos, boss = n => n.t === 'boss', red = n => boss(n) || n.t === 'elita';
+  const size = n => (n.id === B.pos ? 24 : old(n) ? 11 : boss(n) || n.t === 'klucz' ? 25 : 21) * z, grow = n => { const f = n.flip || 0; return (n.k || 1) * (1 + Math.sin(f * Math.PI) * .22); };
+  const L = []; for (const n of B.n) for (const m of n.l) if (m > n.id && !gone(n) && !gone(B.n[m])) L.push([n, B.n[m]]);
+  // the groove: everything once in ash, then again, a little narrower, in ink
+  g.lineCap = 'round';
+  for (const [c, w, k] of [[COL.ash, 17, 1.7], ['#100D0B', 13.4, 0]]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = w * z; g.beginPath(); for (const [a, b] of L) road(a, b); g.stroke(); for (const n of B.n) if (!gone(n)) { ring(n.x, n.y, size(n) * grow(n) + k * z, n.id); g.fill(); } }
+  g.strokeStyle = COL.red; g.lineWidth = 7 * z; g.beginPath(); for (const [a, b] of L) if (B.trail.includes(a.id + '-' + b.id)) road(a, b); g.stroke();
+  g.strokeStyle = COL.bone; g.lineWidth = 4 * z; g.setLineDash([.1, 9 * z]); for (const [a, b] of L) { const out = a.id === B.pos; if (!(out ? can(b) : b.id === B.pos && can(a))) continue; g.lineDashOffset = calm ? 0 : st.tick * (out ? -1.5 : 1.5) * z; g.beginPath(); road(a, b, (old(out ? b : a) ? 19 : 27) * z); g.stroke(); } g.setLineDash([]); g.lineCap = 'butt';
   for (const n of B.n) {
-    const near = can(n), boss = n.t === 'boss', fl = n.flip || 0, k = (n.k || 1) * (fl > .5 ? .6 + fl * .4 : 1);
+    const near = can(n), k = grow(n), f = n.flip || 0;
     if (gone(n)) { g.globalAlpha = .8; g.fillStyle = COL.ash; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(n.x + (seedR(i + n.id) - .5) * 34 * z * k, n.y + (seedR(i * 3 + n.id) - .5) * 20 * z * k, 1 + seedR(i * 5) * 2.4, 0, 7); g.fill(); } g.globalAlpha = 1; continue; }
     if (n.id === B.pos) continue;
-    if (n.done && n.t !== 'kram') { if (near) { g.strokeStyle = COL.bone; g.lineWidth = 2; ring(n.x, n.y, 11 * z, n.id); g.stroke(); } else { g.fillStyle = COL.hot; ring(n.x, n.y, 3.4, n.id); g.fill(); } continue; }
-    if (near) halo('233,223,200', n.x, n.y, 40 * z, calm ? .34 : .32 + .08 * Math.sin(st.tick * .5));
-    if (n.seen || boss) { g.globalAlpha = fl > .5 ? fl * 2 - 1 : 1; place(n.t, n.x, n.y, (boss ? 48 : near ? 40 : 32) * z * k, boss || n.t === 'elita' ? COL.hot : near ? COL.bone : '#C3B89D'); g.globalAlpha = 1; }
-    else mist(n, z, (near ? .95 : .55) * Math.max(0, 1 - fl * 2));
+    if (old(n)) { g.fillStyle = COL.red; ring(n.x, n.y, 7.5 * z, n.id); g.fill(); if (near) { g.strokeStyle = COL.bone; g.lineWidth = 2.6; ring(n.x, n.y, 11.5 * z, n.id); g.stroke(); } continue; }
+    if (near) { g.fillStyle = COL.bone; ring(n.x, n.y, size(n) * k - 2 * z, n.id); g.fill(); }
+    if (n.seen || boss(n)) icon(n.t, n.x, n.y, (boss(n) || n.t === 'klucz' ? 33 : 27) * z * k, near ? red(n) ? COL.red : COL.ink : red(n) ? COL.hot : '#C9BEA5', f > .5 ? f * 2 - 1 : 1);
+    else { g.globalAlpha = Math.max(0, 1 - f * 2); g.fillStyle = near ? COL.ink : '#6B6250'; g.beginPath(); g.arc(n.x, n.y, 3.4 * z, 0, 7); g.fill(); g.globalAlpha = 1; }
   }
   for (const n of B.n) if (n.label && can(n)) fieldName(B, n);
   if (B.kp) { const k = B.kp; g.save(); g.translate(k.x + jit(4, .6), k.y - 6 - (k.z || 0)); g.scale(1.2, 1.2); g.fillStyle = '#000'; g.strokeStyle = COL.hot; g.lineWidth = 2; g.beginPath(); g.moveTo(-13, 14); g.quadraticCurveTo(-12, -6, -7, -14); g.quadraticCurveTo(0, -25, 7, -14); g.quadraticCurveTo(12, -6, 13, 14); g.closePath(); g.fill(); g.stroke(); g.fillStyle = COL.hot; g.beginPath(); g.arc(-3, -9, 1.7, 0, 7); g.arc(3, -9, 1.7, 0, 7); g.fill(); g.restore(); }
