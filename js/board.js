@@ -5,12 +5,12 @@ export const FIELD = {
   start: 'Początek', walka: 'Walka', elita: 'Groźny wróg', zdarzenie: 'Zdarzenie', klucz: 'Przesmyk', ogien: 'Ognisko', kram: 'Baba z kośćmi', grob: 'Grób', boss: 'Pan planszy', popiol: 'Popiół',
 };
 export const CARDS = {
-  trup: { n: 'Dokłada trupa', d: 'Na pustym polu znów ktoś stoi.' },
-  zasyp: { n: 'Zasypuje drogę', d: 'Jedno pole, na którym cię nie było, znika pod popiołem.' },
-  stawka: { n: 'Podbija stawkę', d: 'Następna walka będzie trudniejsza, ale zapłaci podwójnie.' },
+  trup: { n: 'Dokłada trupa', d: 'Na jedno puste pole wraca wróg.' },
+  zasyp: { n: 'Zasypuje drogę', d: 'Jedno pole, na którym cię jeszcze nie było, znika pod popiołem.' },
+  stawka: { n: 'Podbija stawkę', d: 'Następna walka będzie trudniejsza, ale dostaniesz za nią dwa razy więcej oboli.' },
   dmucha: { n: 'Dmucha na świecę', d: 'Następna świeca będzie krótsza o 3 kroki.' },
-  krok: { n: 'Nie czeka', d: 'Jej pionek idzie o 2 pola dalej.' },
-  nuda: { n: 'Nudzi się', d: 'Rzuca ci coś ze stołu.' },
+  krok: { n: 'Nie czeka', d: 'Jej pionek idzie 2 pola dalej.' },
+  nuda: { n: 'Nudzi się', d: 'Rzuca ci parę oboli ze stołu.' },
 };
 export function makeBoard(S, events) {
   const N = [], rows = []; let id = 0;
