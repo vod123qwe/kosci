@@ -167,21 +167,21 @@ SCR.fight = d => {
   fightStage(d); if (C.turn === 1) { say(d.kind === 'b' ? 'boss' : 'start'); } newTurn(true);
 };
 function fightStage(d) {
-  G.setMode('fight'); st.bg = bgOf(); st.bgA = .2; st.fade = 62; V = { d, root: h('div', 'fight'), bark: h('div', 'bark', '<i></i><span></span>'), rule: h('div', 'rule'), sum: h('div', 'sum'), ctl: h('div', 'ctl'), plates: [], spd: 1 };
+  G.setMode('fight'); st.bg = bgOf(); st.bgA = .2; st.fade = 62; V = { d, root: h('div', 'fight'), bark: h('div', 'bark', '<i></i><span></span>'), rule: h('div', 'rule'), sum: h('div', 'sum'), combo: h('div', 'combo'), ctl: h('div', 'ctl'), plates: [], spd: 1 };
   V.bark.firstChild.style.backgroundImage = 'url(assets/art/kostucha_face.webp)'; V.roll = h('button', 'rnd', '', reroll); V.play = h('button', 'rnd play', '', () => d.test ? endTest() : playTurn()); V.life = h('div', 'life');
-  add(V.ctl, V.life, V.roll, V.play); add(V.root, V.bark, V.rule, V.sum, V.ctl); ui.append(V.root, menuBtn());
+  add(V.ctl, V.life, V.roll, V.play); add(V.root, V.bark, V.rule, V.sum, V.combo, V.ctl); ui.append(V.root, menuBtn());
   st.en = C.en.map((e, i) => ({ art: e.id === 'kostucha' ? 'kostucha_boss' : e.id, gone: e.hp <= 0, flip: i % 2 === 1 }));
   C.en.forEach((e, i) => { const p = h('button', 'en', '', () => { if (busy) return; if (C.target === i || C.en.length === 1) return enemySheet(e); C.target = i; vib(8); refresh(); }); p.setAttribute('aria-label', ENEMIES[e.id].n); V.plates.push(p); V.root.append(p); });
   st.onresize = layout; st.under = under; st.over = overDice; layout(); tap = { down: diceDown, up: diceUp, cancel: () => clearTimeout(press?.t) };
 }
 function layout() {
-  const I = inset(), H = st.H, W = st.W, small = H < 700; V.I = I; st.tableY = Math.round(I.t + (H - I.t - I.b) * (small ? .44 : .475)); const ctlH = (small ? 100 : 122) + I.b, sumY = H - ctlH - 58; V.sum.style.top = sumY + 'px'; V.holdY = sumY - (small ? 34 : 42); const n = C.dice.length;
-  V.ruleH = C.en.some(e => e.id === 'kostucha') ? 50 : 34; V.size = Math.min(small ? 46 : 57, (V.holdY - 34 - st.tableY - V.ruleH + 14) / 2.25, (W - 40) / Math.max(4, Math.ceil(n / 2)) - 18); V.hsize = Math.min(V.size * .82, (W - 24) / n - 8);
+  const I = inset(), H = st.H, W = st.W, small = H < 700; V.I = I; st.tableY = Math.round(I.t + (H - I.t - I.b) * (small ? .405 : H - I.t - I.b < 800 ? .43 : .458)); const ctlH = (small ? 100 : 122) + I.b, sumY = H - ctlH - 58; V.sum.style.top = sumY + 'px'; V.holdY = sumY - (small ? 25 : 33); const n = C.dice.length;
+  V.ruleH = C.en.some(e => e.id === 'kostucha') ? 50 : 34; V.size = Math.min(small ? 46 : 57, Math.max(32, (V.holdY - 44 - st.tableY - V.ruleH) / 2.69), (W - 40) / Math.max(4, Math.ceil(n / 2)) - 18); V.hsize = Math.min(V.size * .82, (W - 24) / n - 8); V.combo.style.top = V.holdY - V.hsize * .5 - 6 + 'px';
   const top = I.t + 56, eh = st.tableY - top; const k = C.en.length, w = k === 1 ? Math.min(W * .84, eh * .9) : Math.min((W - 12) / k, 190), gap = k > 1 ? (W - w * k) / (k + 1) : (W - w) / 2;
   C.en.forEach((e, i) => { const x = k === 1 ? gap : gap + i * (w + gap), eh2 = k === 1 ? eh : eh * (k === 2 ? .86 : .78), b = { x, y: st.tableY - eh2 - 4, w, h: eh2 }; st.en[i].b = b; Object.assign(V.plates[i].style, { left: x + 'px', width: w + 'px', top: (k === 1 ? top - 8 : b.y - 26) + 'px', height: (st.tableY - 7 - (k === 1 ? top - 8 : b.y - 26)) + 'px' }); });
   V.rule.style.top = (st.tableY + 7) + 'px'; syncDice(true);
 }
-const spot = i => { const n = C.dice.length, r1 = Math.ceil(n / 2), top = i < r1, k = top ? r1 : n - r1, j = top ? i : i - r1, W = st.W, gap = Math.min(V.size + 30, (W - 30) / k), y0 = st.tableY + V.ruleH + V.size * .72; return { x: W / 2 + (j - (k - 1) / 2) * gap + ((i * 7) % 5 - 2) * 2, y: y0 + (top ? 0 : V.size * 1.22) + ((i * 11) % 5 - 2) * 1.5, s: V.size, tilt: 1 }; };
+const spot = i => { const n = C.dice.length, r1 = Math.ceil(n / 2), top = i < r1, k = top ? r1 : n - r1, j = top ? i : i - r1, W = st.W, gap = Math.min(V.size + 30, (W - 30) / k), y0 = st.tableY + V.ruleH + V.size * .64; return { x: W / 2 + (j - (k - 1) / 2) * gap + ((i * 7) % 5 - 2) * 2, y: y0 + (top ? 0 : V.size * 1.14) + ((i * 11) % 5 - 2) * 1.5, s: V.size, tilt: 1 }; };
 const holdSpot = i => { const n = C.dice.length, w = (st.W - 24) / n; return { x: 12 + w * (i + .5), y: V.holdY, s: V.hsize, tilt: .35, rot: 0 }; };
 function syncDice(snap) {
   const old = st.dice; st.dice = C.dice.map((d, i) => { const b = R.boneBy(S, d.uid), v = old.find(o => o.uid === d.uid) || { uid: d.uid, z: 0, rot: 0, ...(d.held || d.gone ? holdSpot(i) : spot(i)) }; v.faces = b.f; v.own = R.isOwn(b); v.twin = !!b.t; v.face = d.face; if (snap && !v.fly) Object.assign(v, d.held || d.gone ? holdSpot(i) : spot(i)); look1(v, i); return v; });
@@ -189,7 +189,7 @@ function syncDice(snap) {
 function look1(v, i) { const d = C.dice[i], f = R.rawFace(S, C, i), b = R.boneBy(S, d.uid); v.show = f[0] !== b.f[d.face][0] || f[1] !== b.f[d.face][1] ? f : null; v.a = d.gone ? .28 : 1; v.dim = d.gone ? .5 : 0; }
 function under(g) {
   if (!C) return; // the wipe still draws a frame or two after the fight is over
-  const y = V.holdY, n = C.dice.length, w = (st.W - 24) / n; g.save(); g.strokeStyle = COL.dim; g.lineWidth = 1.5; for (let i = 0; i < n; i++) { const x = 12 + w * (i + .5), r = Math.min(V.hsize * .5 + 4, w * .5 - 2.5); g.beginPath(); g.moveTo(x - r, y + r - 8); g.lineTo(x - r, y + r); g.lineTo(x - r + 8, y + r); g.moveTo(x + r - 8, y + r); g.lineTo(x + r, y + r); g.lineTo(x + r, y + r - 8); g.moveTo(x - r, y - r + 8); g.lineTo(x - r, y - r); g.lineTo(x - r + 8, y - r); g.moveTo(x + r - 8, y - r); g.lineTo(x + r, y - r); g.lineTo(x + r, y - r + 8); g.stroke(); } g.restore();
+  const y = V.holdY, n = C.dice.length, w = (st.W - 24) / n; g.save(); for (let i = 0; i < n; i++) { const on = V.lit?.has(i); g.strokeStyle = on ? COL.bone : COL.dim; g.lineWidth = on ? 2.4 : 1.5; const x = 12 + w * (i + .5), r = Math.min(V.hsize * .5 + 4, w * .5 - 2.5); g.beginPath(); g.moveTo(x - r, y + r - 8); g.lineTo(x - r, y + r); g.lineTo(x - r + 8, y + r); g.moveTo(x + r - 8, y + r); g.lineTo(x + r, y + r); g.lineTo(x + r, y + r - 8); g.moveTo(x - r, y - r + 8); g.lineTo(x - r, y - r); g.lineTo(x - r + 8, y - r); g.moveTo(x + r - 8, y - r); g.lineTo(x + r, y - r); g.lineTo(x + r, y - r + 8); g.stroke(); } g.restore();
   const t = C.dice.map((d, i) => d.tie ? st.dice[i] : null).filter(Boolean); if (t.length === 2) { const [a, b] = t; g.save(); g.strokeStyle = COL.hot; g.lineWidth = 2.4; g.beginPath(); g.moveTo(a.x, a.y - a.z); g.bezierCurveTo(a.x, a.y + 40, b.x, b.y + 50, b.x, b.y - b.z); g.stroke(); g.restore(); }
 }
 function overDice(g) {
@@ -198,8 +198,8 @@ function overDice(g) {
     if (d.gone) { icon(g, 's', v.x, v.y, 24, COL.bone); }
     else if (d.locked || R.boneBy(S, d.uid)?.t === 'uparta') icon(g, 'l', v.x - v.s * .5, v.y + v.s * .42, 16, COL.hot);
     const x = T?.list.find(q => q.i === i); if (x && !d.gone) {
-      const base = R.rawFace(S, C, i)[1]; let t = x.void ? 'pech' : x.s !== '-' && x.v !== base ? `${x.v > base ? '+' : ''}${x.v - base}` : ''; if (x.w > 1) t += (t ? '  ' : '') + `×${x.w}`; if (x.wild && !x.void) t = (t ? t + ' ' : '') + '→' + SYM[x.s].n;
-      if (t) { g.font = '700 15px Grenze'; g.lineWidth = 4; g.strokeStyle = COL.ink; g.fillStyle = x.void ? COL.hot : COL.bone; const y = v.y + v.s * .5 + 17; g.strokeText(t, v.x, y); g.fillText(t, v.x, y); }
+      const base = R.rawFace(S, C, i)[1]; let t = x.void ? 'pech' : x.s !== '-' && x.v !== base ? `${x.v > base ? '+' : ''}${x.v - base}` : ''; if (x.w > 1) t += (t ? '  ' : '') + `×${x.w}`; if (x.wild && !x.void && !d.held) t = (t ? t + ' ' : '') + '→' + SYM[x.s].n;
+      if (t) { g.font = '700 15px Grenze'; g.lineWidth = 4; g.strokeStyle = COL.ink; g.fillStyle = x.void ? COL.hot : COL.bone; const y = v.y + v.s * .5 + 14; g.strokeText(t, v.x, y); g.fillText(t, v.x, y); }
     }
     if (C.breakUid === d.uid) { g.strokeStyle = COL.hot; g.lineWidth = 3.500; g.beginPath(); const s = v.s; g.moveTo(v.x - s * .1, v.y - s * .6); g.lineTo(v.x + s * .12, v.y - s * .2); g.lineTo(v.x - s * .12, v.y + s * .08); g.lineTo(v.x + s * .1, v.y + s * .6); g.stroke(); }
     g.restore();
@@ -223,8 +223,20 @@ function plate(i) {
   p.innerHTML = `<span class="int">${busy ? '' : intentHTML(e, l)}</span><span class="low"><span class="nm">${ENEMIES[e.id].n}<em>${e.hp}</em></span><span class="bar" style="display:block"><i class="pre" style="width:${e.hp / e.max * 100}%"></i><i style="width:${left / e.max * 100}%"></i></span><span class="st">${e.guard ? `<span>${svg('t')}${e.guard}</span>` : ''}${e.mor ? `<span>${svg('m')}${e.mor}</span>` : ''}${e.cups ? `<span>kubki: ${e.cups}</span>` : ''}${e.str > 1.01 ? `<span>${svg('u')}${Math.round((e.str - 1) * 100)}%</span>` : ''}${e.sin ? `<span style="color:var(--hot)">grzech ${svg(e.sin)}</span>` : ''}</span></span>`;
 }
 const ragC = (fill, line, s) => { let d = ''; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, r = 46 + Math.sin(i * s) * 1.8 + Math.cos(i * 2.7 * s) * 1.4; d += `${i ? 'L' : 'M'}${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}`; } return `<svg class="bg" viewBox="0 0 100 100" aria-hidden="true"><path d="${d}Z" fill="${fill}" stroke="${line}" stroke-width="2.500"/></svg>`; };
+// The combination grows over the held dice, one die at a time. The row below it still counts every die.
+function comboHTML(T) {
+  const was = V.held, now = {}, G = R.heldPart(S, T); V.held = now; V.lit = new Set(); V.combo.replaceChildren(); if (V.anim) return;
+  for (const s of ['o', 't', 'k', 'm', 'c']) {
+    const q = G[s], pain = s === 'c' && !T.dance; if (!q.n) continue; now[s] = q.n; const up = was && !busy && q.n > (was[s] || 0), p = Math.min(q.n, 5);
+    const b = h('b', (pain ? 'bad' : '') + (up ? ' up' : ''), svg(s) + (pain ? '−' + G.pain : times(q))); b.style.setProperty('--p', pain ? 0 : p); V.combo.append(b); if (pain) continue;
+    if (q.n > 1) q.ids.forEach(i => V.lit.add(i));
+    if (up && q.n > 1) { const at = V; vib([7, 180, 10 + p * 9]); setTimeout(() => { if (V !== at || V.anim || !C) return; if (p > 2) shake(p); for (const i of q.ids) { const v = st.dice[i]; if (!v || !C.dice[i]?.held) continue; tween(240, k => { v.z = Math.sin(k * Math.PI) * (5 + p * 3); }, ease.lin); burst(v.x, v.y - v.s * .4, 2 + p * 2, COL.bone, { up: 1 }); } }, 250); }
+  }
+  const l = [...V.combo.children], on = C.dice.map((d, i) => d.held ? holdSpot(i).x : 0).filter(Boolean); if (!l.length) return; // it hangs over the held dice, but never off the screen
+  const room = Math.max(0, (st.W - (l.at(-1).offsetLeft + l.at(-1).offsetWidth - l[0].offsetLeft)) / 2 - 8), x = on.reduce((a, v) => a + v, 0) / on.length - st.W / 2; V.combo.style.transform = `translateX(${Math.round(Math.max(-room, Math.min(room, x)))}px)`;
+}
 function refresh() {
-  const T = V.calc = R.calc(S, C); V.peek = V.d.test || busy ? null : R.peek(S, C); C.en.forEach((_, i) => plate(i));
+  const T = V.calc = R.calc(S, C); comboHTML(T); V.peek = V.d.test || busy ? null : R.peek(S, C); C.en.forEach((_, i) => plate(i));
   const seen = V.sumKey || '', key = []; V.sum.replaceChildren(); if (!busy) for (const s of ['o', 't', 'k', 'm', 'c']) {
     const q = T[s], ex = s === 't' ? T.extra : 0, pain = s === 'c' && !T.dance; if (!q.n && !ex) continue; const bon = pain ? '' : q.bon.map(x => ` × ${dec(x)}`).join(''), val = pain ? '−' + T.pain : s === 't' ? q.pow + ex : times(q), more = s === 't' ? [q.n && `${q.sum} × ${q.mul}${bon}`, ex].filter(Boolean).join(' + ') : bon;
     const b = h('button', '', `<span class="${pain ? 'bad' : ''}">${svg(s)}<span class="${T.hasWild && T.wild === s ? 'w' : ''}">${val}</span></span><small class="${more && s !== 't' ? 'more' : ''}">${s === 'c' && T.dance ? 'taniec' + more : more || SYM[s].n}</small>`, () => { if (T.hasWild && s !== 'c' && !busy) { C.wildTo = s; vib(8); refresh(); } else symSheet(); });
@@ -404,7 +416,7 @@ function fightBone(i) { const d = C.dice[i], b = R.boneBy(S, d.uid); if (!b) ret
 function enemySheet(e) { const d = ENEMIES[e.id], l = R.intent(S, C, e); sheet(d.n, `<p class="lore">${d.l}</p>${d.tr ? `<p><b>Zasada.</b> ${ETRAITS[d.tr]}</p>` : ''}<p><b>Teraz.</b> ${d.tr === 'mgla' ? 'Nie wiadomo.' : l.map(m => INT[m.k](m)).join(' ')}</p>${e.id === 'kostucha' ? `<p><b>Jej kości.</b></p><div class="faces">${e.kd.map((s, i) => face([s, i === e.cheat ? 7 : 4])).join('')}</div>` : ''}`); }
 const legend = () => `<div class="legend">${['o', 't', 'k', 'm', 'c', 'd'].map(s => `${svg(s)}<span><b>${SYM[s].n[0].toUpperCase() + SYM[s].n.slice(1)}</b><br>${SYM[s].d}</span>`).join('')}</div>`;
 const symSheet = () => sheet('Znaki', `<p>Takie same znaki mnożą się: suma oczek razy liczba kości.</p>${legend()}`);
-function rules() { sheet('Zasady', `<p>Rzucasz całym szkieletem. <b>Takie same znaki mnożą się</b>: suma oczek razy liczba kości. Trzy ostrza po 2 to 6 × 3, czyli 18. Na stole widać samo działanie, wynik liczysz w głowie. Policzona jest tylko garda. Kreski na paskach pokazują, ile życia ubędzie w tej turze.</p>${legend()}<p><b>Tura.</b> Dotknij kości, żeby ją zatrzymać. Resztę możesz przerzucić dwa razy. Potem zagraj. Nad wrogiem widać, co zrobi po tobie.</p><p><b>Łamanie.</b> Przytrzymaj kość. Złamana liczy się za trzy i znika na zawsze.</p><p><b>Szkielet.</b> Miejsce, w które wkładasz kość, coś jej dodaje. Cudze kości są mocniejsze, własne są twoje. Na końcu ktoś je policzy.</p><p><b>Plansza.</b> Każdy krok skraca świecę. Gdy zgaśnie, Kostucha rusza za tobą. Dogoni cię, to gracie w Trzynaście. Patrz jej na ręce.</p><p><b>Dług.</b> Porażka kosztuje kość i kreskę. Siódma kreska kończy grę.</p>`); }
+function rules() { sheet('Zasady', `<p>Rzucasz całym szkieletem. <b>Takie same znaki mnożą się</b>: suma oczek razy liczba kości. Trzy ostrza po 2 to 6 × 3, czyli 18. Nad zatrzymanymi kośćmi widać, co już zbierasz, a rząd niżej liczy wszystkie kości, te ze stołu też. Widać samo działanie, wynik liczysz w głowie. Policzona jest tylko garda. Kreski na paskach pokazują, ile życia ubędzie w tej turze.</p>${legend()}<p><b>Tura.</b> Dotknij kości, żeby ją zatrzymać. Resztę możesz przerzucić dwa razy. Potem zagraj. Nad wrogiem widać, co zrobi po tobie.</p><p><b>Łamanie.</b> Przytrzymaj kość. Złamana liczy się za trzy i znika na zawsze.</p><p><b>Szkielet.</b> Miejsce, w które wkładasz kość, coś jej dodaje. Cudze kości są mocniejsze, własne są twoje. Na końcu ktoś je policzy.</p><p><b>Plansza.</b> Każdy krok skraca świecę. Gdy zgaśnie, Kostucha rusza za tobą. Dogoni cię, to gracie w Trzynaście. Patrz jej na ręce.</p><p><b>Dług.</b> Porażka kosztuje kość i kreskę. Siódma kreska kończy grę.</p>`); }
 function menuBtn() { const b = h('button', 'corner l', svg('menu'), menu); b.setAttribute('aria-label', 'Menu'); return b; }
 function menu() {
   const fl = S.relics.map(r => `<p><b>${RELICS[r].n}.</b> ${RELICS[r].d}</p>`).join(''), s = sheet('', `<h2 style="margin-bottom:12px">${CHAPTERS[S.ch].n}</h2>${fl || '<p class="lore">Nie masz jeszcze żadnych fantów ani blizn.</p>'}`);
@@ -438,7 +450,7 @@ Promise.race([document.fonts.ready.then(() => Promise.all(['700 20px Grenze', '4
 const TUT = [
   { k: 'Znaki', t: 'Rzucasz wszystkimi kośćmi naraz. Każda ściana ma znak: <b>ostrze</b> rani, <b>garda</b> osłania, <b>krew</b> leczy, <b>mór</b> truje, <b>czaszka</b> rani ciebie.<br>Masz już dwa ostrza. <b>Dotknij ich</b>, żeby je zatrzymać.' },
   { k: 'Przerzut', t: 'Zatrzymane kości zjechały na dół i zostaną tak, jak leżą.<br>Resztę rzuć jeszcze raz: naciśnij <b>Przerzuć</b>. Kropki pod napisem to przerzuty, które zostały.' },
-  { k: 'Mnożenie', t: '<b>Takie same znaki mnożą się</b>: suma oczek razy liczba kości. Trzy ostrza po 2 to 6 × 3, czyli 18.<br>Gra pokazuje samo działanie, wynik liczysz w głowie. Tylko gardę policzy za ciebie. Gdy ci pasuje, naciśnij <b>Zagraj</b>.' },
+  { k: 'Mnożenie', t: '<b>Takie same znaki mnożą się</b>: suma oczek razy liczba kości. Trzy ostrza po 2 to 6 × 3, czyli 18.<br>Nad zatrzymanymi kośćmi rośnie to, co zbierasz. Rząd niżej liczy <b>wszystkie</b> kości, te ze stołu też. Gdy ci pasuje, naciśnij <b>Zagraj</b>.' },
   { k: 'Zamiar wroga', t: 'Nad szczurem widać, co zrobi po twoim ruchu. Dotknij go, żeby przeczytać więcej.<br>Gdy szykuje cios, widać go też pod twoim życiem, a niżej twoją <b>gardę</b>. Czego garda nie zatrzyma, to cię zrani. Kreski na pasku pokazują, ile życia ubędzie.' },
   { k: 'Łamanie', t: '<b>Przytrzymaj palec na kości</b>, żeby ją złamać. W tej turze liczy się za trzy, potem znika na zawsze.<br>To ruch na ostatnią chwilę. Tutaj nic nie tracisz, spróbuj.' },
   { k: 'Twoja gra', t: 'Dalej grasz sam. Pokonaj szczura.' },

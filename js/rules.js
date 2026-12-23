@@ -96,6 +96,16 @@ export function rawFace(S, C, i) {
   return b.f[d.face];
 }
 const GR = ['o', 't', 'k', 'm', 'c'];
+// The dice of a list grouped by sign: pips, multiplier, bonuses, result.
+function sums(S, L) {
+  const G = {}; for (const s of GR) { const l = L.filter(x => x.s === s && !x.void); const n = l.reduce((a, x) => a + x.w, 0), sum = l.reduce((a, x) => a + x.v * x.w, 0); G[s] = { n, sum, mul: n, bon: [], pow: 0, ids: l.map(x => x.i) }; }
+  const kinds = GR.filter(s => G[s].n > 0).length, rain = has(S, 'paciorki') && kinds >= 4 ? 1.5 : 1;
+  for (const s of GR) { const g = G[s]; if (g.n === 2 && has(S, 'karta')) g.mul = 3; g.pow = g.sum * g.mul * rain; if (rain > 1) g.bon.push(rain); }
+  if (G.o.n >= 4 && has(S, 'gwozdz')) { G.o.pow *= 1.25; G.o.bon.push(1.25); }
+  G.dance = G.c.n >= (has(S, 'dzwonek') ? 2 : 3); if (G.dance && has(S, 'b_czaszka')) { G.c.pow *= 1.5; G.c.bon.push(1.5); }
+  G.pain = G.dance ? 0 : Math.ceil(G.c.sum * (has(S, 'rozaniec') ? .5 : 1) * (has(S, 'b_czaszka') ? .5 : 1));
+  for (const s of GR) G[s].pow = Math.round(G[s].pow); return G;
+}
 function tally(S, C, wild) {
   const p = plus(S), L = C.dice.map((d, i) => {
     const b = boneBy(S, d.uid); if (d.gone || !b) return null; let [s, v] = rawFace(S, C, i); const w0 = s === 'd' || (s === 'c' && b.t === 'cien');
@@ -114,15 +124,9 @@ function tally(S, C, wild) {
     x.v += a; if (b.t === 'samotna' && cnt[s] === 1 && s !== 'c') x.v *= 3;
   }
   if (anyTrait(C, 'pech')) { const b = L.filter(x => x.s !== '-' && x.s !== 'c' && x.d.uid !== C.breakUid).sort((a, b) => b.v - a.v)[0]; if (b) { b.void = true; b.v = 0; b.w = 0; } }
-  const G = {}; for (const s of GR) { const l = L.filter(x => x.s === s && !x.void); const n = l.reduce((a, x) => a + x.w, 0), sum = l.reduce((a, x) => a + x.v * x.w, 0); G[s] = { n, sum, mul: n, bon: [], pow: 0, ids: l.map(x => x.i) }; }
-  const kinds = GR.filter(s => G[s].n > 0).length, rain = has(S, 'paciorki') && kinds >= 4 ? 1.5 : 1;
-  for (const s of GR) { const g = G[s]; if (g.n === 2 && has(S, 'karta')) g.mul = 3; g.pow = g.sum * g.mul * rain; if (rain > 1) g.bon.push(rain); }
-  if (G.o.n >= 4 && has(S, 'gwozdz')) { G.o.pow *= 1.25; G.o.bon.push(1.25); }
-  G.dance = G.c.n >= (has(S, 'dzwonek') ? 2 : 3); if (G.dance && has(S, 'b_czaszka')) { G.c.pow *= 1.5; G.c.bon.push(1.5); }
-  G.pain = G.dance ? 0 : Math.ceil(G.c.sum * (has(S, 'rozaniec') ? .5 : 1) * (has(S, 'b_czaszka') ? .5 : 1));
+  const G = sums(S, L);
   G.extra = (has(S, 'ziemia') ? L.filter(x => x.s === '-').length * p * 3 : 0) + (has(S, 'klebek') ? C.rr * p * 3 : 0);
   G.drain = L.filter(x => x.b.t === 'krwiopijca' && x.s !== '-' && x.s !== 'c' && !x.void).length * 2;
-  for (const s of GR) G[s].pow = Math.round(G[s].pow);
   G.list = L; G.wild = wild; G.hasWild = L.some(x => x.wild); return G;
 }
 export function calc(S, C) {
@@ -130,6 +134,8 @@ export function calc(S, C) {
   let best = null; for (const s of ['o', 'm', 't', 'k']) { const g = tally(S, C, s), val = g.o.pow + g.m.pow * .95 + g.t.pow * .8 + g.k.pow * (S.hp < S.max * .5 ? .9 : .3); if (!best || val > best.val + .01) best = { g, val }; if (!g.hasWild) break; }
   return best.g;
 }
+// The part of the play that is already held. The dice on the table still count when you play.
+export const heldPart = (S, T) => sums(S, T.list.filter(x => x.d.held));
 
 // ---- enemy intents
 const atkOf = (S, e, m) => Math.max(1, Math.round(eBase(S, 'atk') * m * e.str * (trait(e) === 'furia' && e.hp < e.max / 2 ? 1.5 : 1)));
