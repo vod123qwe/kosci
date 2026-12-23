@@ -1,5 +1,5 @@
 // The board: a small graph of face-down fields, a candle and Death's own pawn. Pure logic.
-import { rnd, ri, pick, shuffle, has } from './rules.js';
+import { rnd, ri, pick, shuffle, has, night } from './rules.js';
 export const ROWS = [1, 3, 4, 3, 1, 3, 4, 3, 1];
 export const FIELD = {
   start: 'Początek', walka: 'Walka', elita: 'Groźny wróg', zdarzenie: 'Zdarzenie', klucz: 'Przesmyk', ogien: 'Ognisko', kram: 'Baba z kośćmi', grob: 'Grób', boss: 'Pan planszy', popiol: 'Popiół',
@@ -34,10 +34,14 @@ export function makeBoard(S, events) {
   const own = shuffle(S, events.filter(e => e.ch === S.ch && !e.fix && !S.usedEv.includes(e.id)));
   const pool = own.slice(0, 3).concat(shuffle(S, events.filter(e => e.ch === 0 && !S.usedEv.includes(e.id))), own.slice(3));
   for (const n of shuffle(S, N.filter(n => n.t === 'zdarzenie'))) { const e = pool.shift(); if (e) n.ev = e.id; else n.t = 'walka'; }
-  const max = 7 + (has(S, 'gromnica') ? 3 : 0);
-  S.board = { N, pos: 0, prev: 0, k: null, candle: max, max, card: pick(S, ['trup', 'zasyp', 'nuda']), stake: 1, burns: 0 };
+  const max = wax(S);
+  S.board = { N, pos: 0, prev: 0, k: null, candle: max, max, card: pick(S, ['trup', 'zasyp', 'nuda']), stake: 1, burns: 0 }; second(S);
   look(S); return S.board;
 }
+export const wax = S => 7 + (has(S, 'gromnica') ? 3 : 0) - (night(S) >= 3 ? 1 : 0);
+// from the sixth night she makes two moves, and the second one is never a kind one
+function second(S) { const B = S.board; if (night(S) >= 6) B.card2 = pick(S, Object.keys(CARDS).filter(k => k !== B.card && k !== 'nuda')); }
+export const plan = S => [S.board.card, S.board.card2].filter(Boolean);
 export const sight = S => 1 + (has(S, 'pioro') ? 1 : 0) + (S.flags.hanka ? 1 : 0);
 export function dist(B, from) { const D = { [from]: 0 }, q = [from]; while (q.length) { const a = q.shift(); for (const b of B.N[a].l) if (D[b] == null && B.N[b].t !== 'popiol') { D[b] = D[a] + 1; q.push(b); } } return D; }
 export function look(S) { const B = S.board, D = dist(B, B.pos), s = sight(S), fresh = []; for (const n of B.N) if (D[n.id] <= s && !n.seen) { n.seen = true; fresh.push(n.id); } return fresh; }
@@ -46,12 +50,14 @@ export function step(S, id) { const B = S.board; B.prev = B.pos; B.pos = id; B.c
 export function walkDeath(S, n) { const B = S.board, path = []; if (B.k == null) { B.k = 0; path.push(0); n--; if (B.pos === 0) return { path, caught: true }; } const D = dist(B, B.pos); while (n-- > 0 && B.k !== B.pos) { const nx = B.N[B.k].l.filter(x => D[x] != null).sort((a, b) => D[a] - D[b])[0]; if (nx == null) break; B.k = nx; path.push(nx); } return { path, caught: B.k === B.pos }; }
 // Death's announced move. Returns what changed.
 export function deathMove(S) {
-  const B = S.board, c = B.card, out = { card: c, steps: 2 + (S.ch >= 4 ? 1 : 0) }; let cut = 0; B.burns++;
-  if (c === 'trup') { const l = B.N.filter(n => n.done && n.id !== B.pos && !['start', 'klucz', 'boss'].includes(n.t) && n.t !== 'popiol'); if (l.length) { const n = pick(S, l); n.t = 'walka'; n.done = false; n.seen = true; delete n.ids; out.node = n.id; } }
-  if (c === 'zasyp') { const l = shuffle(S, B.N.filter(n => !n.done && n.id !== B.pos && !['start', 'klucz', 'boss'].includes(n.t) && n.t !== 'popiol')); for (const n of l) { const was = n.t; n.t = 'popiol'; const D = dist(B, B.pos), ok = B.N.every(m => m.t === 'popiol' || D[m.id] != null); if (ok) { n.seen = true; out.node = n.id; break; } n.t = was; } }
-  if (c === 'stawka') B.stake = 2; if (c === 'dmucha') cut = 3; if (c === 'krok') out.steps += 2;
-  if (c === 'nuda') { out.ob = 6 + S.ch * 5; S.ob += out.ob; }
-  B.max = 7 + (has(S, 'gromnica') ? 3 : 0) - cut; B.candle = B.max;
-  B.card = pick(S, Object.keys(CARDS).filter(k => k !== c && (k !== 'nuda' || rnd(S) < .5)));
+  const B = S.board, c = B.card, out = { cards: plan(S), nodes: [], steps: 2 + (S.ch >= 4 ? 1 : 0) }; let cut = 0; B.burns++;
+  for (const c of out.cards) {
+    if (c === 'trup') { const l = B.N.filter(n => n.done && n.id !== B.pos && !['start', 'klucz', 'boss'].includes(n.t) && n.t !== 'popiol'); if (l.length) { const n = pick(S, l); n.t = 'walka'; n.done = false; n.seen = true; delete n.ids; out.nodes.push(n.id); } }
+    if (c === 'zasyp') { const l = shuffle(S, B.N.filter(n => !n.done && n.id !== B.pos && !['start', 'klucz', 'boss'].includes(n.t) && n.t !== 'popiol' && !out.nodes.includes(n.id))); for (const n of l) { const was = n.t; n.t = 'popiol'; const D = dist(B, B.pos), ok = B.N.every(m => m.t === 'popiol' || D[m.id] != null); if (ok) { n.seen = true; out.nodes.push(n.id); break; } n.t = was; } }
+    if (c === 'stawka') B.stake = 2; if (c === 'dmucha') cut = 3; if (c === 'krok') out.steps += 2;
+    if (c === 'nuda') { out.ob = 6 + S.ch * 5; S.ob += out.ob; }
+  }
+  B.max = wax(S) - cut; B.candle = B.max;
+  B.card = pick(S, Object.keys(CARDS).filter(k => k !== c && (k !== 'nuda' || rnd(S) < .5))); second(S);
   return out;
 }

@@ -8,6 +8,7 @@ export const ri = (S, n) => Math.floor(rnd(S) * n);
 export const pick = (S, a) => a[ri(S, a.length)];
 export const shuffle = (S, a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = ri(S, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const has = (S, r) => S.relics.includes(r);
+export const night = S => S.night || (S.hard ? 2 : 1); // S.hard: a save from before the six nights
 export const plus = S => Math.ceil(S.ch / 2);
 export const boneBy = (S, uid) => S.bones.find(b => b.uid === uid);
 export const boneDef = b => BONES[b.id];
@@ -20,10 +21,16 @@ export function makeBone(S, id, trait) {
   const t = trait !== undefined ? trait : d.t || (d.gen && rnd(S) < .3 ? pick(S, GENERIC_TRAITS) : null);
   return { uid: S.uid++, id, t, f: d.f.map(x => x === '-' ? ['-', 0] : [x[0], +x.slice(1)]) };
 }
-export function newGame(seed = (Math.random() * 2 ** 31) | 0, hard = 0) {
-  const S = { v: 1, rng: seed, uid: 1, ch: 1, hp: 44, max: 44, ob: 12, dlug: 0, bones: [], body: [], relics: [], flags: {}, mem: [], caught: 0, hard, usedEv: [], stats: { wins: 0, broken: 0, best: 0, steps: 0, falls: 0, zaklad: 0 }, tips: {} };
+export function newGame(seed = (Math.random() * 2 ** 31) | 0, nr = 1) {
+  const S = { v: 1, rng: seed, uid: 1, ch: 1, hp: 44, max: 44, ob: 12, dlug: nr >= 5 ? 1 : 0, bones: [], body: [], relics: [], flags: {}, mem: [], caught: 0, night: nr, usedEv: [], stats: { wins: 0, broken: 0, best: 0, steps: 0, falls: 0, zaklad: 0 }, tips: {} };
   for (const id of ['wcz', 'wpr', 'wle', 'wze', 'wno']) { const b = makeBone(S, id); S.bones.push(b); S.body.push(b.uid); }
   return S;
+}
+// a bone left behind in the last game: the same signs and trait, but the pips have worn down to what this board can bear, plus one
+const PIPS = [2, 2, 3, 4, 5, 7, 8];
+export function unearth(S, l) {
+  const v = l.f.filter(([s]) => s !== '-' && s !== 'c').map(f => f[1]), k = Math.min(1, PIPS[S.ch] / (v.reduce((a, x) => a + x, 0) / v.length || 1)), b = makeBone(S, l.id, l.t);
+  b.f = l.f.map(([s, x]) => s === '-' ? ['-', 0] : [s, Math.max(1, Math.round(x * k)) + (s === 'c' ? 0 : 1)]); return b;
 }
 export const addBone = (S, b) => { S.bones.push(b); const n = slotsOpen(S); for (let i = 0; i < n; i++) if (S.body[i] == null) { S.body[i] = b.uid; break; } return b; };
 export const dropBone = (S, uid) => { S.bones = S.bones.filter(b => b.uid !== uid); S.body = S.body.map(u => u === uid ? null : u); };
@@ -39,7 +46,7 @@ export function carve(S, uid, i, sym) { const f = boneBy(S, uid).f[i]; if (sym) 
 // an empty place in the skeleton takes the best bone from the bag on its own
 const worth = b => b.f.reduce((a, [s, v]) => a + (s === 'c' ? -v : v), 0);
 export function fillBody(S) { for (let i = 0; i < slotsOpen(S); i++) if (S.body[i] == null) { const b = S.bones.filter(b => !S.body.includes(b.uid)).sort((a, b) => worth(b) - worth(a))[0]; if (b) S.body[i] = b.uid; } }
-const eBase = (S, kind) => BASE[kind][S.ch] * (S.hard ? 1.25 : 1);
+const eBase = (S, kind) => BASE[kind][S.ch] * (S.night >= 2 ? 1.12 : S.hard ? 1.25 : 1);
 export function startFight(S, ids, o = {}) {
   fillBody(S);
   const C = { en: [], dice: [], turn: 0, rr: 0, rrMax: 0, pguard: 0, pmor: 0, target: 0, wildTo: null, breakUid: null, skull: {}, next: { steal: 0, lock: 0, rr: 0 }, last: 0, over: null, loot: 0, kind: o.kind || 'n', stake: o.stake || 1 };
@@ -147,7 +154,7 @@ export function intent(S, C, e) {
     if (m === 'w') return { k: 'w' };
     if (m === 'lustro') return { k: 'a', v: Math.max(atkOf(S, e, .6), Math.min(atkOf(S, e, 2), Math.round(e.mirror * .4))), n: 1 };
     if (m === 'gra') {
-      const c = s => e.kd.filter(x => x === s).length, v = 4 + (S.hard ? 1 : 0), o = [];
+      const c = s => e.kd.filter(x => x === s).length, v = 4 + (night(S) >= 2 ? 1 : 0), o = [];
       if (c('o')) o.push({ k: 'a', v: c('o') * c('o') * v, n: 1 }); if (c('t')) o.push({ k: 'b', v: c('t') * c('t') * v * 3 }); if (c('k')) o.push({ k: 'h', v: c('k') * c('k') * v * 2 });
       if (c('c') >= 3) o.push({ k: 'm', v: Math.round(c('c') * v * (has(S, 'b_mor') ? 1 : 2)) }); return o.length ? o : [{ k: 'w' }];
     }
@@ -251,10 +258,11 @@ export function rewards(S, C) {
   else { const r = randomRelic(S), q = randomRelic(S); if (r) o.push({ relic: r }); if (C.kind === 'b' && q && q !== r) o.push({ relic: q }); }
   return o;
 }
-export const priceBone = b => 10 + BONES[b.id].tier * 11 + (b.t ? 6 : 0);
+const dear = (S, v) => night(S) >= 4 ? Math.round(v * 4 / 3) : v;
+export const priceBone = (S, b) => dear(S, 10 + BONES[b.id].tier * 11 + (b.t ? 6 : 0));
 export const sellBone = (S, b) => isOwn(b) ? 18 + S.ch * 12 : 3 + BONES[b.id].tier * 4;
-export const priceRelic = S => 28 + S.ch * 11;
-export const priceHeal = S => 8 + S.ch * 4;
-export const priceCarve = S => 10 + S.ch * 6;
+export const priceRelic = S => dear(S, 28 + S.ch * 11);
+export const priceHeal = S => dear(S, 8 + S.ch * 4);
+export const priceCarve = S => dear(S, 10 + S.ch * 6);
 export function makeShop(S) { const r = shuffle(S, Object.keys(RELICS).filter(k => RELICS[k].k === 'fant' && !has(S, k))).slice(0, 2); return { bones: [randomBone(S), randomBone(S), randomBone(S, S.ch + 1)], relics: r, heal: 1, carve: 2 }; }
 export const fightFor = (S, kind) => { const F = FIGHTS[S.ch]; if (kind === 'b') return F.b; if (kind === 'e') return F.e; let l = F.n; if (!S.flags['f' + S.ch]) l = l.filter(x => x.length === 1 || S.ch > 1 && x.length < 3); let s = pick(S, l); for (let i = 0; i < 4 && s.join() === S.flags.lastF; i++) s = pick(S, F.n); S.flags.lastF = s.join(); S.flags['f' + S.ch] = 1; return s; };

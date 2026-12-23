@@ -1,7 +1,7 @@
-// Balance check: a middling player goes through the whole campaign many times. Run: node tools/sim.mjs [runs] [hard]
+// Balance check: a middling player goes through the whole campaign many times. Run: node tools/sim.mjs [runs] [night 1-6]
 import * as R from '../js/rules.js';
 import { BONES } from '../js/data/bones.js';
-const RUNS = +(process.argv[2] || 200), HARD = +(process.argv[3] || 0), STYLE = process.argv[4] || 'o';
+const RUNS = +(process.argv[2] || 200), NIGHT = +(process.argv[3] || 1), STYLE = process.argv[4] || 'o';
 const val = (b, want) => b.f.reduce((a, [s, v]) => a + (s === want ? v + 1.5 : s === 'd' ? v + 1 : s === '-' ? 0 : s === 'c' ? -v * .4 : v * .45), 0) + (b.t ? ({ blizniak: 9, stadna: 5, rosnaca: 5, echo: 8, cien: 5, samotna: 1 }[b.t] ?? 3) : 0);
 function dress(S) {
   const n = R.slotsOpen(S), left = [...S.bones], body = Array(n).fill(null), take = (i, w) => { left.sort((a, b) => val(b, w) - val(a, w)); const b = left.shift(); if (b) body[i] = b.uid; };
@@ -25,12 +25,12 @@ export function fight(S, ids, o) { dress(S); const C = R.startFight(S, ids, o); 
 const T = {}; const rec = (ch, k, win, t, lost) => { const x = T[ch + k] ||= { n: 0, w: 0, t: 0, l: 0 }; x.n++; x.w += win; x.t += t; x.l += lost; };
 let ends = [], debts = [];
 for (let run = 0; run < RUNS; run++) {
-  const S = R.newGame(run * 7919 + 13, HARD); let dead = false;
+  const S = R.newGame(run * 7919 + 13, NIGHT); let dead = false;
   for (S.ch = 1; S.ch <= 6 && !dead; S.ch++) {
     const plan = ['n', 'n', 'n', 'f', 'n', 'n', 'e', 'f', 's', 'b'];
     for (const p of plan) {
       if (p === 'f') { if (S.hp < S.max * .7) R.heal(S, S.max * .4); else { const b = R.boneBy(S, S.body[1] ?? S.body[0]); if (b) { const i = b.f.findIndex(f => f[0] === '-' || f[0] === 'c'); R.carve(S, b.uid, i < 0 ? 0 : i, i < 0 ? null : STYLE); } } continue; }
-      if (p === 's') { if (S.hp < S.max * .8 && S.ob >= R.priceHeal(S)) { S.ob -= R.priceHeal(S); R.heal(S, S.max * .3); } const sh = R.makeShop(S); if (sh.relics[0] && S.ob >= R.priceRelic(S)) { S.ob -= R.priceRelic(S); S.relics.push(sh.relics[0]); } for (const b of sh.bones) if (S.ob >= R.priceBone(b)) { S.ob -= R.priceBone(b); R.addBone(S, b); } continue; }
+      if (p === 's') { if (S.hp < S.max * .8 && S.ob >= R.priceHeal(S)) { S.ob -= R.priceHeal(S); R.heal(S, S.max * .3); } const sh = R.makeShop(S); if (sh.relics[0] && S.ob >= R.priceRelic(S)) { S.ob -= R.priceRelic(S); S.relics.push(sh.relics[0]); } for (const b of sh.bones) if (S.ob >= R.priceBone(S, b)) { S.ob -= R.priceBone(S, b); R.addBone(S, b); } continue; }
       for (;;) {
         const hp0 = S.hp, { C, t } = fight(S, R.fightFor(S, p), { kind: p }), win = C.over === 'win'; rec(S.ch, p, win, t, win ? (hp0 - S.hp) / S.max : 1);
         if (win) { const r = R.rewards(S, C), rel = r.find(x => x.relic), bs = r.filter(x => x.bone).sort((a, b) => val(b.bone, STYLE) - val(a.bone, STYLE)); if (rel && R.rnd(S) < .5) S.relics.push(rel.relic); else R.addBone(S, bs[0].bone); break; }
@@ -44,5 +44,5 @@ for (let run = 0; run < RUNS; run++) {
   }
   if (!dead) ends.push(7); debts.push(S.dlug); S.ch = Math.min(6, S.ch); if (S.stall) T.stall = (T.stall || 0) + S.stall;
 }
-console.log('styl', STYLE, 'ukończone', ends.filter(x => x === 7).length / RUNS, 'dług śr.', debts.reduce((a, b) => a + b) / RUNS, 'padło na planszy', [1, 2, 3, 4, 5, 6].map(c => ends.filter(e => e === c).length).join(' '), 'pat', T.stall || 0);
+console.log('noc', NIGHT, 'styl', STYLE, 'ukończone', ends.filter(x => x === 7).length / RUNS, 'dług śr.', debts.reduce((a, b) => a + b) / RUNS, 'padło na planszy', [1, 2, 3, 4, 5, 6].map(c => ends.filter(e => e === c).length).join(' '), 'pat', T.stall || 0);
 for (const k of Object.keys(T).filter(k => k !== 'stall').sort()) { const x = T[k]; console.log(k, 'wygrane', (x.w / x.n * 100).toFixed(0) + '%', 'tury', (x.t / x.n).toFixed(1), 'strata życia', (x.l / x.n * 100).toFixed(0) + '%'); }

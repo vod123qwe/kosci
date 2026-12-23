@@ -1,4 +1,5 @@
 // Screens and flow. The whole state lives in S (saved after every step), the current screen in S.cur, what comes next in S.q.
+import { NIGHTS } from './data/nights.js';
 import * as R from './rules.js';
 import * as B from './board.js';
 import { BONES, SLOTS, TRAITS, SYM } from './data/bones.js';
@@ -61,24 +62,33 @@ let offline = false; const OFF = ['Zapisuję grę w telefonie…', 'Zapisana. Dz
 SCR.title = () => {
   const sv = load('save', null), ok = sv && sv.cur && !sv.over; S = null; C = null;
   const p = page({ a: 'kostucha', cls: 'title nomenu' }), q = p.querySelector('.in'); q.append(h('h1', 'rise', 'Kości'), h('p', 'sub rise', 'Grasz z Kostuchą o życie. Zamiast kostek masz własne kości.'));
-  if (ok) q.append(go1(`Graj dalej: ${CHAPTERS[sv.ch].n}`, () => resume(sv), 'red'));
-  q.append(ok ? h('button', 'lnk rise', 'Nowa gra', () => ask('Nowa gra?', 'Zapisana kampania zniknie na zawsze.', 'Zacznij od nowa', () => fresh(0))) : go1('Usiądź do stołu', () => fresh(0), 'red'));
-  if (meta.ends.some(x => x !== 'pionek')) q.append(h('button', 'lnk rise', 'Druga noc (trudniej)', () => ok ? ask('Druga noc?', 'Zapisana kampania zniknie na zawsze.', 'Zacznij', () => fresh(1)) : fresh(1)));
+  const start = () => fresh(1); if (ok) q.append(go1(`Graj dalej: ${CHAPTERS[sv.ch].n}`, () => resume(sv), 'red'));
+  const more = nightsOpen() > 1, first = more ? () => go('nights') : start; // with a harder night open, a new game starts from the choice of the night
+  q.append(ok ? h('button', 'lnk rise', 'Nowa gra', more ? first : () => askNew(start)) : go1('Usiądź do stołu', first, 'red')); if (!more) q.append(h('button', 'lnk rise', 'Trudniejsze noce', () => go('nights')));
   q.append(h('button', 'lnk rise', 'Samouczek', () => startTut({ title: true })));
   q.append(h('button', 'lnk rise', `Zasady${meta.ends.length ? `, zakończenia ${meta.ends.length} z 5` : ''}`, rules)); if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) { const e = h('div', 'off rise', OFF[+offline]); e.id = 'off'; q.append(e); }
 };
-function fresh(hard) { S = R.newGame(undefined, hard); S.q = []; C = null; go('intro', { i: 0 }); }
+const askNew = on => ask('Nowa gra?', 'Zapisana kampania zniknie na zawsze.', 'Zacznij od nowa', on);
+const nightsOpen = () => Math.max(meta.night || 1, meta.ends.some(x => x !== 'pionek') ? 2 : 1); // one more than the hardest night won, so 7 means all six
+SCR.nights = () => {
+  const sv = load('save', null), ok = sv && sv.cur && !sv.over, open = nightsOpen(), box = h('div', 'nights rise'); box.style.setProperty('--i', 2);
+  NIGHTS.forEach((x, i) => { if (!i) return; const b = h('button', 'opt' + (i > open ? ' shut' : ''), `${svg(i < open ? 'start' : i === open ? 'candle' : 'l')}<span class="b">${x.n}<span class="s">${x.d}</span></span>${i < open ? '<span class="p">wygrana</span>' : ''}`, () => { if (i > open) return sheet(x.n, `<p>„${x.k}”</p><p>Otworzy się, gdy wygrasz całą grę w ${NIGHTS[i - 1].n.toLowerCase().replace('a noc', 'ą noc')}.</p>`); vib(8); ok ? askNew(() => fresh(i)) : fresh(i); }); box.append(b); });
+  page({ a: 'kostucha_smile', title: 'Noce', text: 'Każda noc to cała gra od nowa. Dokłada jedną zasadę do wszystkich poprzednich.', cls: 'short nomenu', body: box, foot: h('button', 'lnk rise', 'Wróć', once(() => go('title'))) });
+};
+const nightNote = () => { const n = R.night(S); return n < 2 ? '' : `<p><b>${NIGHTS[n].n}.</b> ${NIGHTS.slice(2, n + 1).map(x => x.d).join(' ')}</p>`; };
+function fresh(nr) { S = R.newGame(undefined, nr || 1); S.q = []; C = null; go('intro', { i: 0 }); }
 function resume(sv) { S = sv; S.q ||= []; C = sv.fight || null; go(S.cur.scr, S.cur.data); }
-SCR.intro = ({ i }) => { const x = INTRO[i]; page({ a: x.a, text: x.t, cls: 'nomenu', foot: go1(i < INTRO.length - 1 ? 'Dalej' : 'Zagrajmy', () => i < INTRO.length - 1 ? go('intro', { i: i + 1 }) : meta.tut ? chapter(1) : startTut({ hard: S.hard }), i === INTRO.length - 1 ? 'red' : '') }); };
+SCR.intro = ({ i }) => { const x = INTRO[i]; page({ a: x.a, text: x.t, cls: 'nomenu', foot: go1(i < INTRO.length - 1 ? 'Dalej' : 'Zagrajmy', () => i < INTRO.length - 1 ? go('intro', { i: i + 1 }) : meta.tut ? chapter(1) : startTut({ night: R.night(S) }), i === INTRO.length - 1 ? 'red' : '') }); };
 
 function chapter(ch) {
   S.ch = ch; R.fillBody(S); delete S.flags.zabUsed; B.makeBoard(S, EVENTS); node().done = true; S.q = []; S.q.push({ scr: 'event', data: { id: 'start' + ch } }); S.cur = { scr: 'chapter', data: {} }; C = null; save(); store('snap', S); go('chapter');
 }
-SCR.chapter = () => { const c = CHAPTERS[S.ch], extra = S.ch === 3 ? 'Od teraz możesz nosić szóstą kość, w kręgosłupie.' : S.ch === 5 ? 'Od teraz możesz nosić siódmą kość, w sercu. Ta kość liczy się za dwie.' : ''; page({ a: 'bg' + S.ch, kick: c.s, title: c.n, text: `„${c.k}”` + (extra ? `\n\n${extra}` : ''), foot: go1('Połóż pionek', next) }); };
+SCR.chapter = () => { const c = CHAPTERS[S.ch], extra = S.ch === 3 ? 'Od teraz możesz nosić szóstą kość, w kręgosłupie.' : S.ch === 5 ? 'Od teraz możesz nosić siódmą kość, w sercu. Ta kość liczy się za dwie.' : ''; page({ a: 'bg' + S.ch, kick: c.s + (R.night(S) > 1 ? `, ${NIGHTS[R.night(S)].n.toLowerCase()}` : ''), title: c.n, text: `„${c.k}”` + (extra ? `\n\n${extra}` : ''), foot: go1('Połóż pionek', next) }); };
 
 // ---- effects
 function fx(e = {}) {
   const out = [], g = (ic, t, bad, b) => out.push({ ic, t, bad, b });
+  if (e.mine) { const b = R.addBone(S, R.unearth(S, meta.bone)); S.flags.dug = 1; g('bone', BONES[b.id].n, false, b.uid); }
   if (e.max) { S.max = Math.max(10, S.max + e.max); if (e.max > 0) S.hp += e.max; S.hp = Math.min(S.hp, S.max); g('heart', `${e.max > 0 ? '+' : ''}${e.max} do największego życia`, e.max < 0); }
   const hp = (e.hp ? Math.round(e.hp * S.max) : 0) + (e.hpn || 0); if (hp) { const b = S.hp; S.hp = Math.max(1, Math.min(S.max, S.hp + hp)); const d = S.hp - b; if (d) g('heart', `${d > 0 ? '+' : '−'}${Math.abs(d)} życia`, d < 0); }
   if (e.ob) { const b = S.ob; S.ob = Math.max(0, S.ob + e.ob); if (S.ob - b) g('coin', `${S.ob > b ? '+' : '−'}${obole(Math.abs(S.ob - b))}`, S.ob < b); }
@@ -96,12 +106,14 @@ function fx(e = {}) {
 const gains = l => { if (!l.length) return null; const d = h('div', 'gain rise'); d.style.setProperty('--i', 3); for (const x of l) d.append(x.b ? h('button', x.bad ? 'bad' : '', svg(x.ic) + x.t, () => { const b = R.boneBy(S, x.b); if (b) boneSheet(b); }) : h('span', x.bad ? 'bad' : '', svg(x.ic) + `<span>${x.t}</span>`)); return d; };
 
 // ---- events
-const GRAVE = () => ({ n: 'Grób', a: 'ev_grob', t: ['Świeża ziemia i stara łopata. Ktoś zaczął kopać i nie skończył.', 'Krzyż bez nazwiska. Ziemia pod nim lekko się rusza.', 'Dół jest już wykopany. Leży w nim trochę czyichś rzeczy.'][S.ch % 3], o: [{ t: 'Kop głęboko', eff: { relic: 'random', hp: -.12 }, out: 'Kopiesz aż do wieka i zdzierasz sobie ręce. W trumnie leży coś cennego.' }, { t: 'Kop płytko', eff: { bone: 'random+' }, out: 'Kość leży tuż pod ziemią. Prawie nie trzeba kopać.' }, { t: 'Połóż obole i idź', need: { ob: 6 }, eff: { ob: -6, hp: .3, dlug: S.dlug > 3 ? -1 : 0 }, out: 'Ziemia się uspokaja. Ty też odpoczywasz.' }] });
+const GRAVE = () => mine() ? { n: 'Znajomy grób', a: 'ev_grob', t: 'Krzyż z dwóch patyków, związany twoim węzłem. To tu leży kość, którą zostawiasz sobie na później.', o: [{ t: 'Wykop swoją kość', s: BONES[meta.bone.id].n, eff: { mine: 1 }, out: 'Jest. Ziemia trochę ją zjadła, ale to dalej ta sama kość. Poznaje cię pierwsza.' }, ...DIG().o.filter(x => !x.eff.bone)] } : DIG();
+const mine = () => meta.bone && BONES[meta.bone.id] && !S.flags.dug;
+const DIG = () => ({ n: 'Grób', a: 'ev_grob', t: ['Świeża ziemia i stara łopata. Ktoś zaczął kopać i nie skończył.', 'Krzyż bez nazwiska. Ziemia pod nim lekko się rusza.', 'Dół jest już wykopany. Leży w nim trochę czyichś rzeczy.'][S.ch % 3], o: [{ t: 'Kop głęboko', eff: { relic: 'random', hp: -.12 }, out: 'Kopiesz aż do wieka i zdzierasz sobie ręce. W trumnie leży coś cennego.' }, { t: 'Kop płytko', eff: { bone: 'random+' }, out: 'Kość leży tuż pod ziemią. Prawie nie trzeba kopać.' }, { t: 'Połóż obole i idź', need: { ob: 6 }, eff: { ob: -6, hp: .3, dlug: S.dlug > 3 ? -1 : 0 }, out: 'Ziemia się uspokaja. Ty też odpoczywasz.' }] });
 SCR.event = ({ id, done }) => {
   const e = id === 'grob' ? GRAVE() : eventBy(id); if (!e) return next(); if (!S.usedEv.includes(id) && id !== 'grob') S.usedEv.push(id);
   const alt = e.alt && !S.flags[e.alt.flag];
   page({ a: e.a, title: e.n, text: alt ? e.alt.t : e.t, opts: e.o.filter(o => !(o.need?.flag && !S.flags[o.need.flag]) && !(o.need?.noflag && S.flags[o.need.noflag])).map(o => ({
-    t: o.t, ic: o.test ? 'dice' : o.need?.ob ? 'coin' : o.eff?.lose ? 'bone' : 'start', off: o.need?.ob > S.ob || (o.eff?.lose && S.bones.length <= 3), s: o.test ? `Próba: ${o.test.n} × ${SYM[o.test.s].n}` : o.need?.ob ? obole(o.need.ob) : o.eff?.lose ? 'Oddasz wybraną kość' : '',
+    t: o.t, ic: o.test ? 'dice' : o.need?.ob ? 'coin' : o.eff?.lose || o.eff?.mine ? 'bone' : 'start', off: o.need?.ob > S.ob || (o.eff?.lose && S.bones.length <= 3), s: o.test ? `Próba: ${o.test.n} × ${SYM[o.test.s].n}` : o.need?.ob ? obole(o.need.ob) : o.eff?.lose ? 'Oddasz wybraną kość' : o.s || '',
     on: () => { const i = e.o.indexOf(o); if (o.test) return go('test', { id, i }); const l = fx(o.eff); go('out', { a: e.a, t: o.out, l }); } })) });
 };
 SCR.out = ({ a, t, l }) => page({ a, text: t, body: gains(l), foot: go1('Dalej', next) });
@@ -119,9 +131,9 @@ const candleSVG = (v, m) => { const H = 14 + 50 * Math.max(0, v) / 10, y = 88 - 
 const debtHTML = () => `<div class="debt" role="img" aria-label="Dług ${S.dlug} z 7">${Array.from({ length: 7 }, (_, i) => `<i class="${i < S.dlug ? 'on' : ''}" style="--r:${(i * 37 % 13) - 6}deg"></i>`).join('')}</div>`;
 let hudTop, hudBot;
 function boardHud() {
-  const b = S.board, c = B.CARDS[b.card];
+  const b = S.board, cs = B.plan(S).map(k => B.CARDS[k]);
   hudTop.innerHTML = `<b>${CHAPTERS[S.ch].n}</b>${debtHTML()}`;
-  hudBot.replaceChildren(h('button', 'cand', candleSVG(b.candle, b.max), () => sheet('Świeca', `<p>Każdy krok skraca świecę. Zostało: <b>${b.candle}</b>.</p><p>Gdy zgaśnie, Kostucha wykona swój ruch i pójdzie za tobą. Jeśli cię dogoni, gracie w Trzynaście.</p><p>Jej następny ruch: <b>${c.n}</b>. ${c.d}</p>`)), h('div', 'say', !S.tips.board ? '<b>Dotknij pola obok</b>Każdy krok skraca świecę. Pan planszy czeka na górze.' : !S.tips.body && S.bones.length > R.slotsOpen(S) ? '<b>Masz nową kość</b>Dotknij szkieletu obok i wybierz jej miejsce.' : `<b>${b.candle} ${pl(b.candle, 'krok', 'kroki', 'kroków')}</b>potem Kostucha: ${c.n.toLowerCase()}`),
+  hudBot.replaceChildren(h('button', 'cand', candleSVG(b.candle, b.max), () => sheet('Świeca', `<p>Każdy krok skraca świecę. Zostało: <b>${b.candle}</b>.</p><p>Gdy zgaśnie, Kostucha wykona swój ruch i pójdzie za tobą. Jeśli cię dogoni, gracie w Trzynaście.</p><p>${cs.length > 1 ? 'Jej następne ruchy' : 'Jej następny ruch'}: ${cs.map(c => `<b>${c.n}</b>. ${c.d}`).join(' ')}</p>`)), h('div', 'say', !S.tips.board ? '<b>Dotknij pola obok</b>Każdy krok skraca świecę. Pan planszy czeka na górze.' : !S.tips.body && S.bones.length > R.slotsOpen(S) ? '<b>Masz nową kość</b>Dotknij szkieletu obok i wybierz jej miejsce.' : `<b>${b.candle} ${pl(b.candle, 'krok', 'kroki', 'kroków')}</b>potem Kostucha: ${cs.map(c => c.n.toLowerCase()).join(' i ')}`),
     add(h('div', 'me'), h('div', 'stat hp', `${svg('heart')}${S.hp}<small>/${S.max}</small>`), h('div', 'stat', `${svg('coin')}${S.ob}`), h('button', 'skel', svg('body'), () => bodySheet())));
   hudBot.lastChild.lastChild.setAttribute('aria-label', 'Twój szkielet');
 }
@@ -142,9 +154,9 @@ async function walk(id) {
   if (caught) { S.board.k = null; return go('zaklad'); } resolve();
 }
 async function deathTurn() {
-  const v = st.board; vib([20, 60, 20]); flash(.5, '#000'); v.light = .05; hudBot.querySelector('.cand').innerHTML = candleSVG(0, 1); const box = h('div', 'count'); box.style.top = '34%'; box.innerHTML = `${B.CARDS[S.board.card].n}<small>${bark('burn')}</small>`; box.style.fontSize = '46px'; box.classList.add('rise'); ui.append(box);
+  const v = st.board; vib([20, 60, 20]); flash(.5, '#000'); v.light = .05; hudBot.querySelector('.cand').innerHTML = candleSVG(0, 1); const box = h('div', 'count'); box.style.top = '34%'; box.innerHTML = `${B.plan(S).map(k => B.CARDS[k].n).join('<br>')}<small>${bark('burn')}</small>`; box.style.fontSize = '46px'; box.classList.add('rise'); ui.append(box);
   await wait(900); const r = B.deathMove(S), old = v.kp ? { ...v.kp } : null; const w = B.walkDeath(S, r.steps);
-  if (r.node != null) { const n = v.n[r.node]; Object.assign(n, { t: S.board.N[r.node].t, done: S.board.N[r.node].done, seen: true }); shake(5); burst(n.x, n.y, 14, COL.ash, { v: 3 }); tween(300, k => { n.k = 1 + Math.sin(k * Math.PI) * .5; }); await wait(400); }
+  for (const id of r.nodes) { const n = v.n[id]; Object.assign(n, { t: S.board.N[id].t, done: S.board.N[id].done, seen: true }); shake(5); burst(n.x, n.y, 14, COL.ash, { v: 3 }); tween(300, k => { n.k = 1 + Math.sin(k * Math.PI) * .5; }); await wait(400); }
   if (r.ob) { float(st.W / 2, st.H * .5, `+${obole(r.ob)}`); await wait(500); }
   if (!v.kp && w.path.length) { const s = v.n[w.path[0]]; v.kp = { x: s.x, y: s.y, z: 60 }; await tween(400, k => { v.kp.z = 60 * (1 - k); }, ease.in); shake(5); }
   for (const id of old ? w.path : w.path.slice(1)) { const a = { ...v.kp }, t = v.n[id]; await tween(270, k => { v.kp.x = a.x + (t.x - a.x) * k; v.kp.y = a.y + (t.y - a.y) * k; v.kp.z = Math.sin(k * Math.PI) * 16; }, ease.io); shake(3); vib(12); }
@@ -366,7 +378,7 @@ SCR.give = () => S.bones.length <= 3 ? next() : page({ title: 'Oddaj kość', te
 SCR.fire = () => { const v = Math.round(S.max * .4 * (R.has(S, 'fajka') ? 1.5 : 1)); page({ a: 'ev_ogien', title: 'Ognisko', text: 'Ktoś zostawił rozpalone ognisko i czajnik. Obok w śniegu jest wygnieciony ślad, dokładnie twojej wielkości.', opts: [{ ic: 'heart', t: 'Odpocznij', s: `Leczy ${Math.min(v, S.max - S.hp)} (masz ${S.hp} z ${S.max})`, on: () => go('out', { a: 'ev_ogien', t: 'Zasypiasz przy ogniu. Śnią ci się zamknięte drzwi.', l: fx({ hpn: v }) }) }, { ic: 'bone', t: 'Wyostrz kość', s: 'Jedno rycie na wybranej ścianie', on: () => go('carve', { n: 1 }) }, S.flags.hanka && S.dlug > 0 && !S.flags['h' + S.ch] ? { ic: 'candle', t: 'Porozmawiaj z Hanką', s: 'Raz na planszę', on: () => { S.flags['h' + S.ch] = 1; go('out', { a: 'ev_hanka', t: ['„Jak dojdziemy, to upiekę ci chleb” mówi Hanka. „Umiem już sama.” Potem siedzicie i nic nie mówicie. Jest dobrze.', '„Ona nie jest zła” mówi Hanka o Kostusze. „Tylko nikt jej nie mówi dobranoc.”', '„Czemu tak patrzysz na swoje ręce?” pyta Hanka. Nie wiesz, co odpowiedzieć.'][S.ch % 3], l: fx({ dlug: -1 }) }); } } : null] }); };
 SCR.shop = d => {
   const s = node().shop ||= R.makeShop(S), again = () => go('shop', d, true), pay = c => { S.ob -= c; vib(14); }, p = c => `${c}${svg('coin')}`;
-  const body = h('div', 'rise'); s.bones.forEach((b, i) => { const c = R.priceBone(b), x = h('button', 'bone', boneHTML(b, `<span class="p" style="display:flex;gap:4px;align-items:center;font:700 20px Grenze">${p(c)}</span>`), () => { pay(c); R.addBone(S, b); s.bones.splice(i, 1); again(); }); x.disabled = S.ob < c; body.append(x); });
+  const body = h('div', 'rise'); s.bones.forEach((b, i) => { const c = R.priceBone(S, b), x = h('button', 'bone', boneHTML(b, `<span class="p" style="display:flex;gap:4px;align-items:center;font:700 20px Grenze">${p(c)}</span>`), () => { pay(c); R.addBone(S, b); s.bones.splice(i, 1); again(); }); x.disabled = S.ob < c; body.append(x); });
   page({ a: 'ev_kram', title: 'Baba z kośćmi', kick: `Masz ${obole(S.ob)}`, text: d.sell ? '„Co sprzedajesz?” pyta baba. „Za twoje własne płacę najlepiej. Świeże są.”' : ['„Wszystko używane” mówi baba. „Ale dobre.”', '„Dotykać można” mówi baba. „Tylko nie pytaj, czyje to.”', '„Bierz szybko” mówi baba. „Zaraz przyjdzie ta w chuście i mi klientów wystraszy.”'][S.ch % 3], cls: 'short',
     body: d.sell ? boneList(S.bones.length > 3 ? [...S.bones].sort((a, b) => S.body.includes(a.uid) - S.body.includes(b.uid)) : [], b => { S.ob += R.sellBone(S, b); R.dropBone(S, b.uid); again(); }, b => `<span style="font:700 20px Grenze;display:flex;gap:4px;align-items:center">+${p(R.sellBone(S, b))}</span>`) : body,
     opts: d.sell ? [{ ic: 'x', t: 'Wystarczy', on: () => go('shop', {}, true) }] : [...(s.relics = s.relics.filter(r => !R.has(S, r))).map((r, i) => ({ ic: 'dice', t: RELICS[r].n, s: RELICS[r].d, p: p(R.priceRelic(S)), off: S.ob < R.priceRelic(S), on: () => { pay(R.priceRelic(S)); S.relics.push(r); s.relics.splice(i, 1); again(); } })), s.heal && S.hp < S.max ? { ic: 'heart', t: 'Rosół', s: `Leczy ${Math.round(S.max * .35)}. Nie pytaj, z czego.`, p: p(R.priceHeal(S)), off: S.ob < R.priceHeal(S), on: () => { pay(R.priceHeal(S)); s.heal = 0; R.heal(S, S.max * .35); again(); } } : null, s.carve ? { ic: 'bone', t: 'Pożycz nóż', s: 'Jedno rycie', p: p(R.priceCarve(S)), off: S.ob < R.priceCarve(S), on: () => { pay(R.priceCarve(S)); s.carve--; pushFront('shop', {}); go('carve', { n: 1, paid: R.priceCarve(S) }); } } : null, { ic: 'coin', t: 'Sprzedaj kość', on: () => go('shop', { sell: 1 }, true) }],
@@ -402,10 +414,16 @@ SCR.zakopt = ({ win, big }) => { const back = eff => { const l = fx(eff); go('ou
 // ---- the end
 SCR.final = () => { S.own = R.ownLeft(S); S.guilt = S.mem.filter(x => x === 'b').length; page({ a: FINAL.a, title: 'Świt', text: FINAL.t, opts: Object.entries(ENDINGS).filter(([, e]) => !e.bad && !(e.need && !S.flags[e.need]) && !(e.secret && S.caught < 3)).map(([k, e]) => ({ ic: { swit: 'heart', miejsce: 'boss', hanka: 'candle', partia: 'dice' }[k], t: e.o, on: () => go('ending', { id: k }) })) }); };
 SCR.ending = ({ id }) => {
-  const e = ENDINGS[id]; S.own = R.ownLeft(S); S.guilt = S.mem.filter(x => x === 'b').length; if (!meta.ends.includes(id)) setMeta({ ends: [...meta.ends, id] }); if (!S.counted) { S.counted = 1; setMeta({ runs: meta.runs + 1 }); } const snap = load('snap', null);
+  const e = ENDINGS[id], n = R.night(S), was = nightsOpen(); S.own = R.ownLeft(S); S.guilt = S.mem.filter(x => x === 'b').length; if (!meta.ends.includes(id)) setMeta({ ends: [...meta.ends, id] }); if (!S.counted) { S.counted = 1; setMeta({ runs: meta.runs + 1 }); } const snap = load('snap', null);
   const chr = Object.keys(CHRONICLE).filter(k => S.flags[k]).map(k => `<p>${CHRONICLE[k]}</p>`).join(''), mem = S.mem.map((m, i) => m ? `<p>${MEMORY[i + 1].n}: ${MEMORY[i + 1].v[m === 'b' ? 1 : 0][1].toLowerCase()}.</p>` : '').join('');
-  if (id !== 'pionek') S.over = true; save();
-  page({ a: e.a, kick: `Zakończenie ${meta.ends.length} z 5`, title: e.n, cls: 'nomenu', text: e.t(S), body: h('div', 'rise', `<h2 style="font-size:30px;margin:18px 0 10px">Kronika</h2>${chr}${mem}<p>Twoje własne kości: ${S.own} z 5. Złamane i oddane: ${S.stats.broken}. Największy cios: ${S.stats.best}. Kostucha przyłapana na oszustwie: ${S.caught} ${pl(S.caught, 'raz', 'razy', 'razy')}.</p>`), foot: [id === 'pionek' && snap ? go1(`Wróć na początek: ${CHAPTERS[snap.ch].n}`, () => { snap.dlug = Math.min(snap.dlug, 4); snap.hp = snap.max; resume(snap); }, 'red') : null, go1(id === 'pionek' ? 'Wróć do stołu' : 'Odejdź od stołu', () => { S.over = true; save(); go('title'); })].filter(Boolean) });
+  if (id !== 'pionek' && !S.won) { S.won = 1; S.opened = n + 1 > was; if (S.opened) setMeta({ night: n + 1 }); } save();
+  const nx = id === 'pionek' ? '' : S.opened && NIGHTS[n + 1] ? `<div class="newn">${svg('candle')}<p><b>${NIGHTS[n + 1].n}</b> jest otwarta. ${NIGHTS[n + 1].d}</p></div>` : S.opened ? `<div class="newn">${svg('candle')}<p>To była ostatnia noc. Wszystkie sześć za tobą.</p></div>` : '';
+  page({ a: e.a, kick: `Zakończenie ${meta.ends.length} z 5`, title: e.n, cls: 'nomenu', text: e.t(S), body: h('div', 'rise', `${nx}<h2 style="font-size:30px;margin:18px 0 10px">Kronika</h2>${chr}${mem}<p>Twoje własne kości: ${S.own} z 5. Złamane i oddane: ${S.stats.broken}. Największy cios: ${S.stats.best}. Kostucha przyłapana na oszustwie: ${S.caught} ${pl(S.caught, 'raz', 'razy', 'razy')}.</p>`), foot: [id === 'pionek' && snap ? go1(`Wróć na początek: ${CHAPTERS[snap.ch].n}`, () => { snap.dlug = Math.min(snap.dlug, 4); snap.hp = snap.max; resume(snap); }, 'red') : null, go1(id === 'pionek' ? 'Wróć do stołu' : 'Odejdź od stołu', () => go('leave'))].filter(Boolean) });
+};
+// one bone stays in the ground for the next game. Your own ones do not: somebody counts them
+SCR.leave = () => {
+  const l = S.bones.filter(b => !R.isOwn(b)).sort((a, b) => S.body.includes(b.uid) - S.body.includes(a.uid)), done = o => { if (o !== undefined) setMeta({ bone: o }); S.over = true; save(); go('title'); }; if (!l.length) return done(S.flags.dug ? null : undefined);
+  page({ a: 'ev_grob', title: 'Zostaw jedną kość', text: 'Zakop jedną zdobytą kość. W następnej grze znajdziesz ją w grobie, trochę słabszą.\n\n„Tylko zapamiętaj, gdzie” mówi Kostucha. „Ja nie pilnuję.”', cls: 'short nomenu', body: boneList(l, b => done({ id: b.id, t: b.t, f: b.f })), foot: h('button', 'lnk rise', 'Nic nie zostawiaj', once(() => done(S.flags.dug ? null : undefined))) });
 };
 
 // ---- sheets
@@ -417,10 +435,10 @@ function fightBone(i) { const d = C.dice[i], b = R.boneBy(S, d.uid); if (!b) ret
 function enemySheet(e) { const d = ENEMIES[e.id], l = R.intent(S, C, e); sheet(d.n, `<p class="lore">${d.l}</p>${d.tr ? `<p><b>Zasada.</b> ${ETRAITS[d.tr]}</p>` : ''}<p><b>Teraz.</b> ${d.tr === 'mgla' ? 'Nie wiadomo.' : l.map(m => INT[m.k](m)).join(' ')}</p>${e.id === 'kostucha' ? `<p><b>Jej kości.</b></p><div class="faces">${e.kd.map((s, i) => face([s, i === e.cheat ? 7 : 4])).join('')}</div>` : ''}`); }
 const legend = () => `<div class="legend">${['o', 't', 'k', 'm', 'c', 'd'].map(s => `${svg(s)}<span><b>${SYM[s].n[0].toUpperCase() + SYM[s].n.slice(1)}</b><br>${SYM[s].d}</span>`).join('')}</div>`;
 const symSheet = () => sheet('Znaki', `<p>Zbieraj takie same znaki. Dodaj ich oczka i pomnóż przez liczbę kości.</p>${legend()}`);
-function rules() { sheet('Zasady', `<p><b>Tura.</b> Rzucasz wszystkimi kośćmi. Dotknij tych, które chcesz zatrzymać, a resztę przerzuć. Masz na to dwa przerzuty. Potem naciśnij Zagraj.</p><p><b>Liczenie.</b> Zbieraj takie same znaki. Dodaj ich oczka i pomnóż przez liczbę kości. Trzy ostrza po 2 to 6 × 3, czyli 18. Liczą się wszystkie kości, te na stole też.</p><p>Nad zatrzymanymi kośćmi widać, co masz do tej pory. Gra pokazuje samo działanie, mnożysz w głowie. Tylko gardę liczy za ciebie.</p>${legend()}<p><b>Wróg.</b> Nad nim widać, co zaraz zrobi. Kreski na paskach pokazują, ile życia ubędzie w tej turze. Gdy wrogów jest kilku, dotknij tego, w którego celujesz. Drugie dotknięcie pokaże jego opis.</p><p><b>Łamanie.</b> Przytrzymaj kość, żeby ją złamać. W tym zagraniu policzy się za trzy, a potem zniknie na zawsze.</p><p><b>Szkielet.</b> Każde miejsce w szkielecie coś dodaje. Prawa ręka na przykład wzmacnia ostrza. Kości wrogów są mocniejsze od twoich, ale swoich pilnuj. Na końcu ktoś je policzy.</p><p><b>Plansza.</b> Każdy krok skraca świecę. Gdy zgaśnie, Kostucha rusza za tobą. Jeśli cię dogoni, gracie w Trzynaście.</p><p><b>Dług.</b> Gdy przegrasz walkę, tracisz kość i dostajesz kreskę. Po siódmej kresce gra się kończy.</p><p class="lore">„Oszukuję tylko czasem. Patrz mi na ręce.”</p>`); }
+function rules() { sheet('Zasady', `<p><b>Tura.</b> Rzucasz wszystkimi kośćmi. Dotknij tych, które chcesz zatrzymać, a resztę przerzuć. Masz na to dwa przerzuty. Potem naciśnij Zagraj.</p><p><b>Liczenie.</b> Zbieraj takie same znaki. Dodaj ich oczka i pomnóż przez liczbę kości. Trzy ostrza po 2 to 6 × 3, czyli 18. Liczą się wszystkie kości, te na stole też.</p><p>Nad zatrzymanymi kośćmi widać, co masz do tej pory. Gra pokazuje samo działanie, mnożysz w głowie. Tylko gardę liczy za ciebie.</p>${legend()}<p><b>Wróg.</b> Nad nim widać, co zaraz zrobi. Kreski na paskach pokazują, ile życia ubędzie w tej turze. Gdy wrogów jest kilku, dotknij tego, w którego celujesz. Drugie dotknięcie pokaże jego opis.</p><p><b>Łamanie.</b> Przytrzymaj kość, żeby ją złamać. W tym zagraniu policzy się za trzy, a potem zniknie na zawsze.</p><p><b>Szkielet.</b> Każde miejsce w szkielecie coś dodaje. Prawa ręka na przykład wzmacnia ostrza. Kości wrogów są mocniejsze od twoich, ale swoich pilnuj. Na końcu ktoś je policzy.</p><p><b>Plansza.</b> Każdy krok skraca świecę. Gdy zgaśnie, Kostucha rusza za tobą. Jeśli cię dogoni, gracie w Trzynaście.</p><p><b>Dług.</b> Gdy przegrasz walkę, tracisz kość i dostajesz kreskę. Po siódmej kresce gra się kończy.</p><p><b>Noce.</b> Gdy wygrasz całą grę, otwiera się następna noc, trudniejsza. Na koniec możesz zakopać jedną kość i wykopać ją w następnej grze.</p><p class="lore">„Oszukuję tylko czasem. Patrz mi na ręce.”</p>`); }
 function menuBtn() { const b = h('button', 'corner l', svg('menu'), menu); b.setAttribute('aria-label', 'Menu'); return b; }
 function menu() {
-  const fl = S.relics.map(r => `<p><b>${RELICS[r].n}.</b> ${RELICS[r].d}</p>`).join(''), s = sheet('', `<h2 style="margin-bottom:12px">${CHAPTERS[S.ch].n}</h2>${fl || '<p class="lore">Nie masz jeszcze żadnych fantów ani blizn.</p>'}`);
+  const fl = S.relics.map(r => `<p><b>${RELICS[r].n}.</b> ${RELICS[r].d}</p>`).join(''), s = sheet('', `<h2 style="margin-bottom:12px">${CHAPTERS[S.ch].n}</h2>${nightNote()}${fl || '<p class="lore">Nie masz jeszcze żadnych fantów ani blizn.</p>'}`);
   const box = s.querySelector('.box'), row = (t, on) => { const b = h('button', 'opt', `<span class="b">${t}</span>`, on); box.insertBefore(b, box.lastChild); return b; }; row('Zasady', () => { s.close(); rules(); });
   const big = row(`Większy tekst: ${meta.big ? 'tak' : 'nie'}`, () => { setMeta({ big: !meta.big }); big.firstChild.textContent = `Większy tekst: ${meta.big ? 'tak' : 'nie'}`; }); if (navigator.vibrate) { const v = row(`Wibracje: ${meta.vib ? 'tak' : 'nie'}`, () => { setMeta({ vib: !meta.vib }); v.firstChild.textContent = `Wibracje: ${meta.vib ? 'tak' : 'nie'}`; vib(20); }); }
   row('Odejdź od stołu (gra się zapisuje)', () => { s.close(); const leave = () => busy || going ? setTimeout(leave, 120) : go2title(); leave(); });
@@ -466,7 +484,7 @@ function coach() {
   V.coach = box; V.root.append(box); V.rule.textContent = '';
 }
 function endTut(win) {
-  const o = S.tut; V.coach?.remove(); setMeta({ tut: 1 }); const done = () => { if (o.title) { S = null; C = null; return go('title'); } S = R.newGame(undefined, o.hard); S.q = []; S.tips = { hold: 1, roll: 1, play: 1, int: 1, brk: 1 }; C = null; chapter(1); };
+  const o = S.tut; V.coach?.remove(); setMeta({ tut: 1 }); const done = () => { if (o.title) { S = null; C = null; return go('title'); } S = R.newGame(undefined, o.night || 1); S.q = []; S.tips = { hold: 1, roll: 1, play: 1, int: 1, brk: 1 }; C = null; chapter(1); };
   if (win === null) return done();
   C = null; page({ a: win ? 'kostucha_smile' : 'kostucha', title: win ? 'Umiesz grać' : 'Szczur wygrał', cls: 'nomenu',
     text: (win ? '„No proszę, szczur. Zobaczymy, jak pójdzie z większymi.”' : '„Przegrana ze szczurem. Dobrze, to była próba, nie zapisuję.”') + '\n\nZapamiętaj trzy rzeczy. Takie same znaki się mnożą. Nad wrogiem widać jego ruch. Złamana kość liczy się za trzy i znika.',
