@@ -112,7 +112,7 @@ const pt = e => { const r = G.canvas.getBoundingClientRect(); return { x: e.clie
 const inset = () => { const s = getComputedStyle(document.documentElement); const p = h('div'); p.style.cssText = 'position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)'; document.body.append(p); const c = getComputedStyle(p), r = { t: parseFloat(c.paddingTop) || 0, b: parseFloat(c.paddingBottom) || 0 }; p.remove(); return r; };
 function boardView() {
   const b = S.board, I = inset(), low = st.H < 720, top = I.t + (low ? 88 : 104), bot = st.H - (low ? 142 : 158) - I.b, dy = (bot - top) / (B.ROWS.length - 1), old = st.board;
-  st.board = { z: Math.max(.68, Math.min(1, dy / 62)), bg: 'bg' + S.ch, pos: b.pos, light: b.candle / b.max, can: b.N[b.pos].l.filter(i => B.canStep(S, i)), n: b.N.map(n => ({ ...n, x: 20 + n.x * (st.W - 40), y: bot - n.y * dy, label: (n.seen && (!n.done || n.t === 'kram') && n.t !== 'start') ? B.FIELD[n.t] : '' })) };
+  st.board = { z: Math.max(.68, Math.min(1, dy / 62)), bg: 'bg' + S.ch, pos: b.pos, trail: b.trail || [], light: b.candle / b.max, can: b.N[b.pos].l.filter(i => B.canStep(S, i)), n: b.N.map(n => ({ ...n, x: 20 + n.x * (st.W - 40), y: bot - n.y * dy, label: (n.seen && (!n.done || n.t === 'kram') && n.t !== 'start') ? B.FIELD[n.t] : '' })) };
   const p = st.board.n[b.pos]; st.board.pawn = { x: p.x, y: p.y, z: 0 }; if (b.k != null) { const k = st.board.n[b.k]; st.board.kp = { x: k.x + (b.k === b.pos ? 16 : 0), y: k.y, z: 0 }; }
 }
 const candleSVG = (v, m) => { const H = 14 + 50 * Math.max(0, v) / 10, y = 88 - H; return `<svg viewBox="0 0 62 92" aria-hidden="true"><ellipse cx="31" cy="88" rx="25" ry="4" fill="#3A342B"/><path d="M20 ${y + 3}q5 -5 11 -2t11 1V88H20z" fill="#E9DFC8"/><path d="M36 ${y + 2}V88M39 ${y + 6}V88M33 ${y + 12}V86" stroke="#0B0908" stroke-width="1.300" fill="none"/><path d="M20 ${y + 6}q-4 8 -1 ${Math.min(16, H * .4)}" stroke="#E9DFC8" stroke-width="4" fill="none" stroke-linecap="round"/>${v > 0 ? `<path class="fl" d="M31 ${y - 24}c1 7 7 9 7 16a7 7 0 0 1-14 0c0-6 6-8 7-16z" fill="#DB4A3D"/><path d="M31 ${y - 13}c.500 3 3 4 3 7a3 3 0 0 1-6 0c0-3 2.500-4 3-7z" fill="#E9DFC8"/>` : ''}<path d="M31 ${y}v-5" stroke="#0B0908" stroke-width="1.500"/></svg>`; };
@@ -135,6 +135,7 @@ SCR.board = () => {
 async function walk(id) {
   busy = true; S.tips.board = 1; document.querySelectorAll('.tip').forEach(t => t.remove()); const v = st.board, a = { ...v.pawn }, t = v.n[id], met = S.board.k === id; vib(10); v.can = []; v.n.forEach(n => n.label = '');
   await tween(330, k => { v.pawn.x = a.x + (t.x - a.x) * k; v.pawn.y = a.y + (t.y - a.y) * k; v.pawn.z = Math.sin(k * Math.PI) * 26; }, ease.io); G.dust(t.x, t.y + 8, 6); shake(2);
+  const e = Math.min(S.board.pos, id) + '-' + Math.max(S.board.pos, id); if (!(S.board.trail ||= []).includes(e)) S.board.trail.push(e); v.trail = S.board.trail;
   const r = B.step(S, id); v.pos = id; v.light = S.board.candle / S.board.max; for (const f of r.fresh) { const n = v.n[f]; tween(320, k => { n.flip = k; if (k >= .5) n.seen = true; }, ease.io).then(() => n.flip = 0); }
   boardHud(); if (r.fresh.length) await wait(280);
   let caught = met; if (r.burn) caught = await deathTurn() || caught; save();
@@ -181,7 +182,7 @@ function layout() {
   C.en.forEach((e, i) => { const x = k === 1 ? gap : gap + i * (w + gap), eh2 = k === 1 ? eh : eh * (k === 2 ? .86 : .78), b = { x, y: st.tableY - eh2 - 4, w, h: eh2 }; st.en[i].b = b; Object.assign(V.plates[i].style, { left: x + 'px', width: w + 'px', top: (k === 1 ? top - 8 : b.y - 26) + 'px', height: (st.tableY - 7 - (k === 1 ? top - 8 : b.y - 26)) + 'px' }); });
   V.rule.style.top = (st.tableY + 7) + 'px'; syncDice(true);
 }
-const spot = i => { const n = C.dice.length, r1 = Math.ceil(n / 2), top = i < r1, k = top ? r1 : n - r1, j = top ? i : i - r1, W = st.W, gap = Math.min(V.size + 30, (W - 30) / k), y0 = st.tableY + V.ruleH + V.size * .64; return { x: W / 2 + (j - (k - 1) / 2) * gap + ((i * 7) % 5 - 2) * 2, y: y0 + (top ? 0 : V.size * 1.14) + ((i * 11) % 5 - 2) * 1.5, s: V.size, tilt: 1 }; };
+const spot = i => { const n = C.dice.length, r1 = Math.ceil(n / 2), top = i < r1, k = top ? r1 : n - r1, j = top ? i : i - r1, W = st.W, gap = Math.min(V.size + 30, (W - 30) / k), y0 = st.tableY + V.ruleH + V.size * .64; return { x: W / 2 + (j - (k - 1) / 2) * gap + ((i * 7) % 5 - 2) * 2, y: y0 + (top ? 0 : V.size * 1.28) + ((i * 11) % 5 - 2) * 1.5, s: V.size, tilt: 1 }; };
 const holdSpot = i => { const n = C.dice.length, w = (st.W - 24) / n; return { x: 12 + w * (i + .5), y: V.holdY, s: V.hsize, tilt: .35, rot: 0 }; };
 function syncDice(snap) {
   const old = st.dice; st.dice = C.dice.map((d, i) => { const b = R.boneBy(S, d.uid), v = old.find(o => o.uid === d.uid) || { uid: d.uid, z: 0, rot: 0, ...(d.held || d.gone ? holdSpot(i) : spot(i)) }; v.faces = b.f; v.own = R.isOwn(b); v.twin = !!b.t; v.face = d.face; if (snap && !v.fly) Object.assign(v, d.held || d.gone ? holdSpot(i) : spot(i)); look1(v, i); return v; });
